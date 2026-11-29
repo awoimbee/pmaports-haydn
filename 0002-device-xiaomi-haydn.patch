@@ -1,6 +1,6 @@
-From 57b3e5f81afaabd1d0b24255c5219032478607f9 Mon Sep 17 00:00:00 2001
+From 277d876c1c3d4d96535fc93ed5342db0dd682db4 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Sun, 29 Nov 2026 19:54:58 +0100
+Date: Sun, 29 Nov 2026 20:52:14 +0100
 Subject: [PATCH 2/2] device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 
 Mainline SM8350 (haydn). Boots to phosh with USB networking.

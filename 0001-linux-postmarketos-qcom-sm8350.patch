@@ -1,6 +1,6 @@
-From f95a107f09f08e0c7b9d50648b8330331ea01b96 Mon Sep 17 00:00:00 2001
+From 2267cf807940c466df3c0ecf9ffe01d16f2f3247 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Sun, 29 Nov 2026 19:54:58 +0100
+Date: Sun, 29 Nov 2026 20:52:14 +0100
 Subject: [PATCH 1/2] linux-postmarketos-qcom-sm8350: unarchive and update to
  7.2.0
 
@@ -19,7 +19,7 @@ Included device work:
   * focaltech FTS SPI touchscreen driver + DT binding
   * Samsung EA8079 (1080x2400, 120 Hz, DSC) panel driver
   * SM8350 LPASS audio compatibles (macros, LPI pinctrl, sndcard)
-  * PM8350C camera flash LED (channels 1 and 4 ganged, torch + strobe)
+  * PM8350C camera flash LED (torch + strobe, channel 2)
   * hci_qca: propagate -EPROBE_DEFER from devm_pwrseq_get()
   * ASoC wcd938x: wait longer for the SoundWire TX slave, then defer
   * remoteproc q6v5_pas: retry PAS auth once after a PAS shutdown
@@ -39,8 +39,8 @@ Included device work:
  ...-support-WCN6851-class-WCN6855-hw1.x.patch |   39 +
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |  111 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4088 ++++++++++-------
- .../sm8350-xiaomi-haydn.dts                   | 1545 +++++++
- 13 files changed, 5923 insertions(+), 1848 deletions(-)
+ .../sm8350-xiaomi-haydn.dts                   | 1550 +++++++
+ 13 files changed, 5928 insertions(+), 1848 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
@@ -2144,7 +2144,7 @@ index 000000000..4bc768f13
 + 		.hal_desc_sz = sizeof(struct hal_rx_desc_wcn6855),
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
 new file mode 100644
-index 000000000..cd2c82ef3
+index 000000000..b1b4ae28d
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
 @@ -0,0 +1,111 @@
@@ -2248,7 +2248,7 @@ index 000000000..cd2c82ef3
 +sha512sums="
 +26d48ebd04c43e993bd00f9c055d40daf87b4919332c974e3c0db236135b522415e3dcf4b512e4028cc42da63fe4639991c3870bcb977967846db590a0b950b7  linux-postmarketos-qcom-sm8350-sm8250-7.2.0.tar.gz
 +8117d65e4bebf2fa6deefcddaa05fe52dfa7e4b0edfcedaf01a4294fd1a8d26a603488181b524bf5398d06e384e9c002971a3b6e0e48ec3b882588e25943b6e6  config-postmarketos-qcom-sm8350.aarch64
-+803573706524c5334e6409c7cafe1277e7035cfdc2a5bbc6d6575327f6cdfbe29a3c7018499a5fdc0efe49bf087d890bde5456de8d5b0bd50c911b67d9f6d8b6  sm8350-xiaomi-haydn.dts
++e85f0601991bf86a0187c521a1cb6bad506fb87f25a002e631719583aecaa95498b74cb806bd6a173adbc86b6c72893160966838fbed8a8c0b42ca88eae6f0bb  sm8350-xiaomi-haydn.dts
 +549d9110354cd228b1fd154672787e29aa912af9085ad2f44dfdc056a1600f0aaf7c204219e152ef6cc993195e2994d298b792a9e033342ca18f103b8936d1d8  0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
 +840f0596372fe2e402aee7c4fc1ffb9dbaa559c61342cfc63e0f4e6fb449c80c643918ca77232c38dc8e4316f5c67df0b7271ac04c2d476cad38878f24656e32  0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
 +3bbf3d9f026f1bcd90ebb90b3b5d8c5abbd1e3f9256cbdd7aa57abbcf18515a8e1fa8a2194d5700219acaa30181055b254da414f93c7ec33766bc12339cfbdd0  0003-soc-qcom-add-SM8350-audio-compatibles.patch
@@ -10687,10 +10687,10 @@ index 235d082cc..72e3fb51a 100644
 +CONFIG_RC_CORE=y
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts b/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
 new file mode 100644
-index 000000000..1a8cb4e8f
+index 000000000..18b00777a
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
-@@ -0,0 +1,1545 @@
+@@ -0,0 +1,1550 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Xiaomi Mi 11i (haydn) - SM8350 / Snapdragon 888
@@ -12225,11 +12225,16 @@ index 000000000..1a8cb4e8f
 +		compatible = "qcom,pm8350c-flash-led", "qcom,spmi-flash-led";
 +		reg = <0xee00>;
 +
++		/*
++		 * Single white camera flash on channel 2.  The stock DT exposes all
++		 * four channels, but only this one is wired to the emitter - checked
++		 * by driving each channel and photographing the phone.
++		 */
 +		led-0 {
 +			function = LED_FUNCTION_FLASH;
 +			color = <LED_COLOR_ID_WHITE>;
 +			function-enumerator = <0>;
-+			led-sources = <1>, <4>;
++			led-sources = <2>;
 +			led-max-microamp = <500000>;
 +			flash-max-microamp = <1500000>;
 +			flash-max-timeout-us = <1280000>;

@@ -1,6 +1,6 @@
-From 57b3e5f81afaabd1d0b24255c5219032478607f9 Mon Sep 17 00:00:00 2001
+From 277d876c1c3d4d96535fc93ed5342db0dd682db4 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Sun, 29 Nov 2026 20:31:55 +0100
+Date: Sun, 29 Nov 2026 20:53:14 +0100
 Subject: [PATCH 0/2] *** SUBJECT HERE ***
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -26,8 +26,8 @@ Arthur Woimbée (2):
  ...-support-WCN6851-class-WCN6855-hw1.x.patch |   39 +
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |  111 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4088 ++++++++++-------
- .../sm8350-xiaomi-haydn.dts                   | 1545 +++++++
- 15 files changed, 5989 insertions(+), 1848 deletions(-)
+ .../sm8350-xiaomi-haydn.dts                   | 1550 +++++++
+ 15 files changed, 5994 insertions(+), 1848 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/device-xiaomi-haydn/APKBUILD
  create mode 100644 device/testing/device-xiaomi-haydn/deviceinfo
