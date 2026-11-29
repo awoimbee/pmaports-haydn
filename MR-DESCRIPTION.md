@@ -4,7 +4,7 @@ Branch: `xiaomi-haydn-testing` (2 signed commits on top of `main` @ `a11a5c1`)
 
 ```
 d14943a8 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
-7bef5013 device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+d7099f5a device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 ```
 
 Target category: **testing** (`device/testing/device-xiaomi-haydn`).
@@ -92,6 +92,15 @@ Because of that the device depends on `android-tools` rather than on the
 `mkbootimg-osm0sis`, which installs `mkbootimg-osm0sis` (no `mkbootimg`
 command) and cannot build header v3 images. `device-google-oriole` (header v4)
 takes the same dependency.
+
+### A/B slots
+
+The device depends on `soc-qcom-qbootctl` so that `qbootctl` and its
+`qbootctl-systemd` unit are installed; the base systemd preset enables
+`qbootctl.service`, which runs `qbootctl -m` on every boot. Qualcomm ABL keeps
+the slot state in the GPT attribute flags of `boot_a`/`boot_b` rather than in
+`misc`, and without marking the slot successful every boot burns one of the
+bootloader's retries until it falls back to slot `b` and drops to fastboot.
 
 ### Firmware
 

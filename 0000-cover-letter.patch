@@ -1,6 +1,6 @@
-From 7bef501333b0f6df170e39797b62a47027066279 Mon Sep 17 00:00:00 2001
+From d7099f5a4f23c75c8f708089d2b3405f08b3ab64 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Sun, 29 Nov 2026 22:40:39 +0100
+Date: Sun, 29 Nov 2026 22:58:55 +0100
 Subject: [PATCH 0/2] Xiaomi Mi 11i (haydn): new device, kernel 7.3.0
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -27,7 +27,7 @@ Arthur Woimbée (2):
   device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |   72 -
- device/testing/device-xiaomi-haydn/APKBUILD   |   31 +
+ device/testing/device-xiaomi-haydn/APKBUILD   |   32 +
  device/testing/device-xiaomi-haydn/deviceinfo |   35 +
  ...ltech-fts-add-SPI-touchscreen-driver.patch | 1064 ++++
  ...m-panel-add-Samsung-EA8079-DSC-panel.patch |  438 ++
@@ -41,7 +41,7 @@ Arthur Woimbée (2):
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |  113 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4267 ++++++++++-------
  .../sm8350-xiaomi-haydn.dts                   | 1542 ++++++
- 15 files changed, 6327 insertions(+), 1875 deletions(-)
+ 15 files changed, 6328 insertions(+), 1875 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/device-xiaomi-haydn/APKBUILD
  create mode 100644 device/testing/device-xiaomi-haydn/deviceinfo
