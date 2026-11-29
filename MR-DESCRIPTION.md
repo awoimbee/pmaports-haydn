@@ -137,7 +137,8 @@ config was regenerated with `make olddefconfig` for 7.3.0.
       battery, BT, adsp/slpi, IPA, NFC, flash LED)
 - [x] commits signed (`git log --format='%G?'` → `G`)
 - [x] pushed: `awoimbee/pmaports`, branch `xiaomi-haydn-testing`
-- [ ] `pmbootstrap install` end-to-end (rootfs + boot.img + vendor_boot.img)
+- [x] `pmbootstrap install --single-partition` end-to-end (rootfs + boot.img +
+      vendor_boot.img, 2026-11-29, kernel 7.3.0-r0)
 - [ ] CI passes (apkbuild-lint / dint / build)
 
 ## Notes for the reviewer
