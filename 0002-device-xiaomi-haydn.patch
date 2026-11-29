@@ -1,0 +1,105 @@
+From 57b3e5f81afaabd1d0b24255c5219032478607f9 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 19:54:58 +0100
+Subject: [PATCH 2/2] device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+
+Mainline SM8350 (haydn). Boots to phosh with USB networking.
+
+Working: display (120 Hz) and touchscreen, Wi-Fi (WCN6851 on PCIe0),
+Bluetooth, audio (WCD938x + 2x CS35L41), USB-C, battery/charging,
+thermal, sensors remoteproc (SLPI) and GPU.
+
+Not working yet: modem (TrustZone PAS authentication fails), NFC (driver
+binds, RF path needs userspace), haptics (no upstream driver).
+
+The bootloader takes the kernel from boot and the DTB plus command line
+from vendor_boot, so the boot image is generated with header version 3 and
+no appended DTB.
+---
+ device/testing/device-xiaomi-haydn/APKBUILD   | 31 ++++++++++++++++
+ device/testing/device-xiaomi-haydn/deviceinfo | 35 +++++++++++++++++++
+ 2 files changed, 66 insertions(+)
+ create mode 100644 device/testing/device-xiaomi-haydn/APKBUILD
+ create mode 100644 device/testing/device-xiaomi-haydn/deviceinfo
+
+diff --git a/device/testing/device-xiaomi-haydn/APKBUILD b/device/testing/device-xiaomi-haydn/APKBUILD
+new file mode 100644
+index 000000000..daf6be33b
+--- /dev/null
++++ b/device/testing/device-xiaomi-haydn/APKBUILD
+@@ -0,0 +1,31 @@
++# Reference: <https://postmarketos.org/devicepkg>
++maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
++pkgname=device-xiaomi-haydn
++pkgdesc="Xiaomi Mi 11i"
++pkgver=1
++pkgrel=0
++url="https://postmarketos.org"
++license="MIT"
++arch="aarch64"
++options="!check !archcheck"
++depends="
++	linux-postmarketos-qcom-sm8350
++	mkbootimg
++	postmarketos-base
++	soc-qcom
++"
++
++makedepends="devicepkg-dev"
++source="deviceinfo"
++
++build() {
++	devicepkg_build $startdir $pkgname
++}
++
++package() {
++	devicepkg_package $startdir $pkgname
++}
++
++sha512sums="
++b4a7872a1adc619d025a6885da49482cc6294509065de3203376e6eb452213c8c781e4fe787fe4bfb0ca5a5590ac9ff2d7847dd857a52c80a2a2fc0dc2e3ddc3  deviceinfo
++"
+diff --git a/device/testing/device-xiaomi-haydn/deviceinfo b/device/testing/device-xiaomi-haydn/deviceinfo
+new file mode 100644
+index 000000000..e0255c631
+--- /dev/null
++++ b/device/testing/device-xiaomi-haydn/deviceinfo
+@@ -0,0 +1,35 @@
++# Reference: <https://postmarketos.org/deviceinfo>
++# Please use double quotes only. You can source this file in shell
++# scripts.
++
++deviceinfo_format_version="0"
++deviceinfo_name="Xiaomi Mi 11i"
++deviceinfo_manufacturer="Xiaomi"
++deviceinfo_codename="xiaomi-haydn"
++deviceinfo_year="2021"
++deviceinfo_dtb="qcom/sm8350-xiaomi-haydn"
++deviceinfo_arch="aarch64"
++
++# Device related
++deviceinfo_chassis="handset"
++deviceinfo_screen_width="1080"
++deviceinfo_screen_height="2400"
++
++# Bootloader related
++deviceinfo_flash_method="fastboot"
++deviceinfo_kernel_cmdline="clk_ignore_unused pd_ignore_unused fw_devlink=permissive console=tty0 loglevel=4 console=ttyMSM0,115200n8 earlycon=qcom_geni,0x98c000"
++deviceinfo_generate_bootimg="true"
++deviceinfo_header_version="3"
++deviceinfo_bootimg_custom_args="--base 0x0 --kernel_offset 0x00008000 --ramdisk_offset 0x01000000 --tags_offset 0x00000100 --dtb_offset 0x01f00000"
++deviceinfo_append_dtb="false"
++deviceinfo_flash_pagesize="4096"
++deviceinfo_flash_offset_base="0x00000000"
++deviceinfo_flash_offset_kernel="0x00008000"
++deviceinfo_flash_offset_ramdisk="0x01000000"
++deviceinfo_flash_offset_second="0x00000000"
++deviceinfo_flash_offset_tags="0x00000100"
++deviceinfo_flash_offset_dtb="0x01f00000"
++deviceinfo_flash_fastboot_partition_vbmeta="vbmeta"
++deviceinfo_flash_fastboot_partition_dtbo="dtbo"
++deviceinfo_flash_fastboot_partition_rootfs="userdata"
++deviceinfo_rootfs_image_sector_size="4096"
+-- 
+2.56.0
+
