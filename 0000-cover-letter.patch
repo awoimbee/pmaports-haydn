@@ -1,6 +1,6 @@
-From d7099f5a4f23c75c8f708089d2b3405f08b3ab64 Mon Sep 17 00:00:00 2001
+From e8135bcaf07c46a8c7a9c32abbc2e67aef70a313 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Sun, 29 Nov 2026 22:58:55 +0100
+Date: Mon, 30 Nov 2026 00:28:40 +0100
 Subject: [PATCH 0/2] Xiaomi Mi 11i (haydn): new device, kernel 7.3.0
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -12,23 +12,37 @@ package it needs.
 device-xiaomi-haydn is a standard mainline port: display (EA8079, 120 Hz, DSC),
 FocalTech FT5652 touch, Wi-Fi (WCN6851/ath11k on PCIe0), Bluetooth, WCD938x +
 2x CS35L41 audio, USB-C, battery/charging (ADSP battmgr), SLPI, IPA, thermal,
-GPU (freedreno/a660) and the camera flash LED work; it boots to phosh.
-The modem fails TrustZone PAS authentication, cameras need upstream CAMSS
-work, NFC needs userspace and haptics has no driver yet.
+GPU (freedreno/a660), the camera flash LED and the PM8350B haptics work; it
+boots to phosh.  The PM8350B haptics driver is new and lives in the kernel
+package (patch 0011); its register map comes from the downstream
+qcom-hv-haptics driver and it drives the LRA in direct-play mode.
+
+An ALSA UCM profile (new package alsa-ucm-conf-xiaomi-haydn) describes the
+speaker (primary MI2S + CS35L41), headphone (WCD938x) and built-in microphone
+paths, and the device ships a systemd unit for neard because Alpine's neard
+package has none.
+
+Still open: the modem fails TrustZone PAS authentication, the cameras need
+upstream camcc-sm8350/CAMSS/sensor work, and the WCD938x TX SoundWire link
+(needed for the analog microphone and the TX-macro DMICs) does not initialise.
 
 linux-postmarketos-qcom-sm8350 was archived by the "archive unmaintained
 packages" sweep (empty maintainer field), not for anything SM8350-specific.
 It is adopted back, moved from the abandoned 6.7 fork to the postmarketOS
 SM8250 fork's 7.3.0 branch (pinned by commit, the branch has no tag yet) and
-carries nine device patches on top.
+carries twelve device patches on top.
 
 Arthur Woimbée (2):
   linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
   device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |   72 -
- device/testing/device-xiaomi-haydn/APKBUILD   |   32 +
+ .../alsa-ucm-conf-xiaomi-haydn/APKBUILD       |   27 +
+ .../alsa-ucm-conf-xiaomi-haydn/HiFi.conf      |   84 +
+ .../Xiaomi_Mi_11i.conf                        |    6 +
+ device/testing/device-xiaomi-haydn/APKBUILD   |   46 +
  device/testing/device-xiaomi-haydn/deviceinfo |   35 +
+ .../testing/device-xiaomi-haydn/neard.service |   16 +
  ...ltech-fts-add-SPI-touchscreen-driver.patch | 1064 ++++
  ...m-panel-add-Samsung-EA8079-DSC-panel.patch |  438 ++
  ...oc-qcom-add-SM8350-audio-compatibles.patch |  107 +
@@ -38,13 +52,20 @@ Arthur Woimbée (2):
  ...se-PARF-ELBI-state-and-allow-retrain.patch |  194 +
  ...n-optional-vendor-WLAN-rail-voltages.patch |  117 +
  ...-support-WCN6851-class-WCN6855-hw1.x.patch |   69 +
- .../linux-postmarketos-qcom-sm8350/APKBUILD   |  113 +
- .../config-postmarketos-qcom-sm8350.aarch64   | 4267 ++++++++++-------
- .../sm8350-xiaomi-haydn.dts                   | 1542 ++++++
- 15 files changed, 6328 insertions(+), 1875 deletions(-)
+ ...rl-qcom-add-SM8350-LPASS-LPI-variant.patch |  111 +
+ ...-input-add-PM8350B-HV-haptics-driver.patch |  489 ++
+ ...012-nfc-nxp-nci-cold-mode-hard-fault.patch |   40 +
+ .../linux-postmarketos-qcom-sm8350/APKBUILD   |  119 +
+ .../config-postmarketos-qcom-sm8350.aarch64   | 4270 ++++++++++-------
+ .../sm8350-xiaomi-haydn.dts                   | 1787 +++++++
+ 22 files changed, 7368 insertions(+), 1876 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
+ create mode 100644 device/testing/alsa-ucm-conf-xiaomi-haydn/APKBUILD
+ create mode 100644 device/testing/alsa-ucm-conf-xiaomi-haydn/HiFi.conf
+ create mode 100644 device/testing/alsa-ucm-conf-xiaomi-haydn/Xiaomi_Mi_11i.conf
  create mode 100644 device/testing/device-xiaomi-haydn/APKBUILD
  create mode 100644 device/testing/device-xiaomi-haydn/deviceinfo
+ create mode 100644 device/testing/device-xiaomi-haydn/neard.service
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0003-soc-qcom-add-SM8350-audio-compatibles.patch
@@ -54,6 +75,9 @@ Arthur Woimbée (2):
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0007-PCIe-qcom-expose-PARF-ELBI-state-and-allow-retrain.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0008-pwrseq-qcom-wcn-optional-vendor-WLAN-rail-voltages.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0009-ath11k-support-WCN6851-class-WCN6855-hw1.x.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
  rename device/{archived => testing}/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 (74%)
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts

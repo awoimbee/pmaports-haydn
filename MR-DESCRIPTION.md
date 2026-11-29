@@ -3,8 +3,8 @@
 Branch: `xiaomi-haydn-testing` (2 signed commits on top of `main` @ `a11a5c1`)
 
 ```
-d14943a8 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
-d7099f5a device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+35d44c6a linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
+e8135bca device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 ```
 
 Target category: **testing** (`device/testing/device-xiaomi-haydn`).
@@ -58,10 +58,20 @@ Xiaomi Mi 11i (`haydn`), SM8350, 1080x2400 120 Hz, mainline kernel.
   associates (5 GHz, ch 64, verified)
 - Bluetooth (WCN6851 over UART18), LE + BR/EDR + WBS
 - audio: WCD938x + 2x CS35L41 over SoundWire/LPASS, headset jack
+- haptics: new PM8350B HV-haptics driver (`drivers/input/misc/pm8350b-haptics.c`,
+  input force-feedback, direct-play LRA drive), enabled by the HAP520 block's
+  SDAM/PBS hBoost control
 - USB-C (role switch, FSA4480), battery and charging via ADSP battmgr
 - camera flash LED (PM8350C controller: torch, strobe, no fault reported)
 - thermal (34 zones), sensors remoteproc (SLPI), GPU (freedreno/a660)
 - boots to phosh with USB networking
+
+### ALSA UCM
+
+`alsa-ucm-conf-xiaomi-haydn` describes the three card devices: Speaker
+(primary MI2S → the two CS35L41), Headphones (WCD938x HPHL/HPHR) and Mic
+(VA macro / LPASS DMIC). It also installs the `conf.d/sm8250` hook for the
+"Xiaomi Mi 11i" card name.
 
 ### Known issues
 
@@ -71,9 +81,12 @@ Xiaomi Mi 11i (`haydn`), SM8350, 1080x2400 120 Hz, mainline kernel.
   Carveout, PAS id, split image and metadata were verified against the
   vendor partition; this looks like a TrustZone attestation problem and
   needs vendor information.
-- **NFC** (NXP SN100): driver binds and `nfc0` is registered, the RF path
-  needs userspace (`neard`).
-- **haptics**: no upstream driver.
+- **NFC** (NXP SN100): `neard` enumerates `nfc0`, the device package ships the
+  missing systemd unit and the IRQ is fixed, but the chip does not ACK I2C /
+  NCI yet (reference clock or firmware).
+- **microphone**: the WCD938x TX SoundWire slave does not initialise, which
+  blocks the TX-macro DMICs and the analog mic; VA-macro DMIC capture works
+  at the DSP level but the mics are not wired there.
 
 ### Boot image
 
@@ -120,13 +133,18 @@ board-name keys ath11k looks up for this device.
 ### Kernel notes
 
 The package tracks the postmarketOS SM8250 fork's `7.3.0` branch, pinned by
-commit. The nine patches are device bring-up fixes; three of them are candidates
+commit. The twelve patches are device bring-up fixes; several are candidates
 for upstream:
 
 - `hci_qca`: propagate `-EPROBE_DEFER` from `devm_pwrseq_get()`
 - `ath11k`: accept the WCN6851-class parts (`TCSR_SOC_HW_VERSION` 0x0110)
   and keep `num_vdevs = 3` for their original firmware
 - `pwrseq-qcom-wcn`: optional runtime WLAN rail voltages
+- `pinctrl-sm8250-lpass-lpi`: an SM8350 variant with the third SoundWire TX
+  lane on LPI gpio14
+- new `pm8350b-haptics` input driver (see `docs/skipped-haptics.md` in the
+  port's working tree for the register map source)
+- `nxp-nci`: do not latch a hard fault from a cold-mode interrupt
 
 The patches were rebased from `sm8250-7.2.0` to 7.3.0, which needed two changes
 in the remoteproc patch (7.3.0 moved PAS behind the generic `qcom_pas` layer and
