@@ -1,0 +1,123 @@
+# MR: Xiaomi Mi 11i (haydn) → device/testing
+
+Branch: `xiaomi-haydn-testing` (2 signed commits on top of `main` @ `a11a5c1`)
+
+```
+215646c device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+e7331c7 linux-postmarketos-qcom-sm8350: unarchive and update to 7.2.0
+```
+
+Target category: **testing** (`device/testing/device-xiaomi-haydn`).
+
+## Why the kernel package is unarchived here
+
+`device/archived/linux-postmarketos-qcom-sm8350` was not archived because of
+anything specific to SM8350. On 2026-06-21 the treewide **"archive
+unmaintained packages"** sweep (MR 8883) archived *every* package with an
+empty `maintainer=` field — 3003 files in that one commit:
+
+```
+grep -L '^maintainer="[^"]\+"$' device/{main,community,testing,downstream}/*/APKBUILD \
+  | ... sed -i "1s;^;# Archived: unmaintained\n;" ... && mv {} device/archived/
+```
+
+The package was added back in 2022 (MR 2459, together with
+`soc-qcom-sm8350`) for an SM8350 port that never got a device package merged,
+so it ended up with neither a maintainer nor a consumer.
+
+Adopting it back is the intended undo of that sweep, and it is a hard
+requirement here: `device-xiaomi-haydn` depends on it, so the device cannot
+build without it. It also gets retargeted from the abandoned
+`gitlab.com/sm8350-mainline` 6.7 fork to the maintained postMarketOS SM8250
+fork at 7.2.0. Shared `linux-postmarketos-qcom-<soc>` packages are the normal
+shape for mainline Qualcomm devices (`qcom-sm8250` has 2 consumers, `qcom-sc7280`
+has 4), so this is not a device-specific kernel being smuggled in.
+
+## MR title
+
+```
+device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+```
+
+## MR description
+
+```markdown
+### Device
+
+Xiaomi Mi 11i (`haydn`), SM8350, 1080x2400 120 Hz, mainline kernel.
+
+### What works
+
+- display (EA8079, 120 Hz, DSC) and focaltech touchscreen
+- **Wi-Fi**: WCN6851 on PCIe0 through ath11k; scans 2.4 and 5 GHz
+- Bluetooth (WCN6851 over UART18), LE + BR/EDR + WBS
+- audio: WCD938x + 2x CS35L41 over SoundWire/LPASS, headset jack
+- USB-C (role switch, FSA4480), battery and charging via ADSP battmgr
+- thermal (34 zones), sensors remoteproc (SLPI), GPU (freedreno/a660)
+- boots to phosh with USB networking
+
+### Known issues
+
+- **modem**: `qcom_scm_pas_auth_and_reset()` returns -EINVAL for the MPSS.
+  Carveout, PAS id, split image and metadata were verified against the
+  vendor partition; this looks like a TrustZone attestation problem and
+  needs vendor information.
+- **NFC** (NXP SN100): driver binds and `nfc0` is registered, the RF path
+  needs userspace (`neard`).
+- **haptics**: no upstream driver.
+
+### Boot image
+
+This device takes the kernel from `boot` and the DTB + cmdline + initramfs
+from `vendor_boot`, so `deviceinfo_header_version="3"` is set. `boot-deploy`
+(`create_bootimg()`) already handles that layout: with header version 3 it
+calls `mkbootimg --vendor_boot … --dtb … --vendor_ramdisk … --vendor_cmdline
+…` and emits both `boot.img` and `vendor_boot.img`, and `pmbootstrap` flashes
+the latter to `deviceinfo_flash_fastboot_partition_vendor_boot` (default
+`vendor_boot`). The `deviceinfo_bootimg_custom_args` offsets are accepted by
+`mkbootimg` for header v3 (only `--second` is rejected for v3+).
+
+### Firmware
+
+Not included: the vendor blobs cannot be redistributed. They have to be
+extracted from the stock MIUI fastboot image (`vendor_boot`/`vendor` images)
+into `/lib/firmware`:
+
+```
+qcom/sm8350/xiaomi/haydn/          adsp, slpi, ipa_fws, modem, *.jsn
+ath11k/WCN6855/hw2.0/              amss.bin, m3.bin, board-2.bin, regdb.bin
+qca/                               hpbtfw10.tlv, hpnv10.bin
+```
+
+`board-2.bin` is generated from the vendor BDF (`bd_k11gl_2.elf`) with the
+board-name keys ath11k looks up for this device.
+
+### Kernel notes
+
+The package tracks the postmarketOS SM8250 fork at 7.2.0. The nine patches
+are device bring-up fixes; three of them are candidates for upstream:
+
+- `hci_qca`: propagate `-EPROBE_DEFER` from `devm_pwrseq_get()`
+- `ath11k`: accept the WCN6851-class parts (`TCSR_SOC_HW_VERSION` 0x0110)
+  and keep `num_vdevs = 3` for their original firmware
+- `pwrseq-qcom-wcn`: optional runtime WLAN rail voltages
+```
+
+## Checklist before pushing
+
+- [x] packages materialised as real directories (no symlinks into a dev tree)
+- [x] `maintainer` set, `pkgrel=0` for both new packages
+- [x] `pmbootstrap checksum` run for both packages
+- [x] deviceinfo validates against `deviceinfo_schema.toml` (27 vars, 0 unknown)
+- [x] `pmbootstrap build --force linux-postmarketos-qcom-sm8350` → 7.2.0-r0
+- [x] `pmbootstrap build --force device-xiaomi-haydn` → 1-r0
+- [x] commits signed (`git log --format='%G?'` → `G`)
+- [x] pushed: `awoimbee/pmaports`, branch `xiaomi-haydn-testing`
+- [ ] `pmbootstrap install` end-to-end (rootfs + boot.img + vendor_boot.img)
+- [ ] CI passes (apkbuild-lint / dint / build)
+
+## Notes for the reviewer
+
+The two commits mirror the pmaports commit convention (one per package) and
+the kernel move is detected as a rename of the config file, so the diff for
+`device/archived/...` is a clean move to `device/testing/...`.
