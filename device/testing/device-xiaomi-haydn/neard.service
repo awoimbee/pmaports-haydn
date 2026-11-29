@@ -1,0 +1,16 @@
+[Unit]
+Description=NFC daemon (neard)
+Documentation=https://01.org/linux-nfc/
+After=dbus.service
+Requires=dbus.service
+# Only start on boards that actually registered an NCI device.
+ConditionPathExists=/sys/class/nfc/nfc0
+
+[Service]
+Type=dbus
+BusName=org.neard
+ExecStart=/usr/libexec/nfc/neard
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

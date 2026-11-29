@@ -1,0 +1,27 @@
+# Reference: https://postmarketos.org/devicepkg
+maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
+pkgname=alsa-ucm-conf-xiaomi-haydn
+pkgver=1
+pkgrel=0
+pkgdesc="ALSA UCM configuration for the Xiaomi Mi 11i (haydn)"
+url="https://postmarketos.org"
+arch="aarch64"
+license="BSD-3-Clause"
+depends="alsa-ucm-conf"
+source="
+	Xiaomi_Mi_11i.conf
+	HiFi.conf
+"
+options="!check !archcheck"
+
+package() {
+	install -Dm644 "$srcdir/Xiaomi_Mi_11i.conf" \
+		"$pkgdir/usr/share/alsa/ucm2/conf.d/sm8250/Xiaomi Mi 11i.conf"
+	install -Dm644 "$srcdir/HiFi.conf" \
+		"$pkgdir/usr/share/alsa/ucm2/Xiaomi/Mi11i/HiFi.conf"
+}
+
+sha512sums="
+a14cdf71e9256d3817c38558119237020b06ac38ff743a2f7e1c9f4d6d9f9377194c0c088f87cc9468308ff619c1d69ff14fc609a7a9c5a9752aec61d2b2210e  Xiaomi_Mi_11i.conf
+fe37dd18337acb6c0304a89fdb787d5c7bd8be0d005c472a2e515b9067ca87a8853ff3ea9562dbcbdf1dbdf8ac9125329ec39aa3fa9f96862fcfa1c8967dfc1e  HiFi.conf
+"

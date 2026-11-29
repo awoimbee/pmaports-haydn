@@ -1,0 +1,46 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
+pkgname=device-xiaomi-haydn
+pkgdesc="Xiaomi Mi 11i"
+pkgver=1
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-postmarketos-qcom-sm8350
+	android-tools
+	postmarketos-base
+	soc-qcom
+	soc-qcom-qbootctl
+	alsa-ucm-conf-xiaomi-haydn
+	neard
+"
+
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	neard.service
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+
+	# Alpine's neard has no systemd unit, so systemd images never start
+	# the NFC daemon.  Ship one and enable it.
+	install -Dm644 "$srcdir"/neard.service \
+		"$pkgdir"/usr/lib/systemd/system/neard.service
+	install -d "$pkgdir"/etc/systemd/system/multi-user.target.wants
+	ln -sf /usr/lib/systemd/system/neard.service \
+		"$pkgdir"/etc/systemd/system/multi-user.target.wants/neard.service
+}
+
+sha512sums="
+b4a7872a1adc619d025a6885da49482cc6294509065de3203376e6eb452213c8c781e4fe787fe4bfb0ca5a5590ac9ff2d7847dd857a52c80a2a2fc0dc2e3ddc3  deviceinfo
+c03cf24fae2f842898cca9b5faabe098609a5ee2578d9600fec2c1f3e37289425158d4398cfc6b7b9ccf157b6e62fe005c1089c35ed079c271a9a7329e6f1d75  neard.service
+"
