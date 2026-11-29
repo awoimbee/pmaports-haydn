@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 21:45:09 +0100
+Subject: [PATCH] Bluetooth: hci_qca: propagate -EPROBE_DEFER from
+ devm_pwrseq_get()
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The UART probes before the PMU/pwrseq device on some boards.  Treating
+-EPROBE_DEFER as "no power sequencer" silently falls back to the legacy
+power-up path, which has neither regulators nor an enable GPIO on
+pwrseq-only device trees, so Bluetooth stays unpowered.
+
+Return -EPROBE_DEFER so serdev retries the probe instead.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ drivers/bluetooth/hci_qca.c | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/bluetooth/hci_qca.c b/drivers/bluetooth/hci_qca.c
+index 7089e9b63..897cd6a3d 100644
+--- a/drivers/bluetooth/hci_qca.c
++++ b/drivers/bluetooth/hci_qca.c
+@@ -2469,11 +2469,21 @@ static int qca_serdev_probe(struct serdev_device *serdev)
+ 			 * meaning it is not defined in the DTS and is not controlled
+ 			 * through the power sequence. In such cases, fall through
+ 			 * to follow the legacy flow.
++			 *
++			 * -EPROBE_DEFER is different: the sequencer exists but has
++			 * not registered yet (the UART probes before the PMU on
++			 * some boards).  Silently falling back there leaves BT
++			 * unpowered because the legacy path has no regulators or
++			 * enable GPIO on pwrseq-only device trees.
+ 			 */
+-			if (IS_ERR(qcadev->bt_power->pwrseq))
++			if (IS_ERR(qcadev->bt_power->pwrseq)) {
++				if (PTR_ERR(qcadev->bt_power->pwrseq) == -EPROBE_DEFER)
++					return -EPROBE_DEFER;
++
+ 				qcadev->bt_power->pwrseq = NULL;
+-			else
++			} else {
+ 				break;
++			}
+ 		}
+ 
+ 		qcadev->bt_power->dev = &serdev->dev;

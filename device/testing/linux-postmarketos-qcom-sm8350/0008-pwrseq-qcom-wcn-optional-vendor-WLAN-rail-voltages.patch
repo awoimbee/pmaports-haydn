@@ -1,0 +1,117 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 21:45:11 +0100
+Subject: [PATCH] power: sequencing: pwrseq-qcom-wcn: add opt-in vendor WLAN
+ rail voltages
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The vendor cnss driver votes the WCN supplies to their WLAN operating
+points before enabling them:
+
+    vdd-wlan-aon  1012000 uV   vdd-wlan-dig  1012000 uV
+    vdd-wlan-rfa1 1900000 uV   vdd-wlan-rfa2 1350000 uV
+
+The generic pwrseq consumer interface cannot express that (it only
+enables supplies), and programming those values at boot through the board
+DT's regulator-min/max panics haydn, so apply them only when the
+force_wcn_rails module parameter is set at runtime.  A failure is then
+self-healing: the next boot comes up with the DT's safe voltages.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ drivers/power/sequencing/pwrseq-qcom-wcn.c | 62 ++++++++++++++++++++++
+ 1 file changed, 62 insertions(+)
+
+diff --git a/drivers/power/sequencing/pwrseq-qcom-wcn.c b/drivers/power/sequencing/pwrseq-qcom-wcn.c
+index 34146d637..5ac65bfff 100644
+--- a/drivers/power/sequencing/pwrseq-qcom-wcn.c
++++ b/drivers/power/sequencing/pwrseq-qcom-wcn.c
+@@ -29,6 +29,7 @@ struct pwrseq_qcom_wcn_pdata {
+ 
+ struct pwrseq_qcom_wcn_ctx {
+ 	struct pwrseq_device *pwrseq;
++	struct device *dev;
+ 	struct device_node *of_node;
+ 	const struct pwrseq_qcom_wcn_pdata *pdata;
+ 	struct regulator_bulk_data *regs;
+@@ -75,10 +76,70 @@ static const struct pwrseq_unit_data pwrseq_qcom_wcn_vddio_unit_data = {
+ 	.disable = pwrseq_qcom_wcn_vddio_disable,
+ };
+ 
++/*
++ * Bring-up aid.
++ *
++ * The vendor cnss driver votes the WCN supplies to their WLAN operating points
++ * before enabling them, and the stock kernel log records exactly which:
++ *
++ *   vdd-wlan-aon  1012000 uV   vdd-wlan-dig  1012000 uV
++ *   vdd-wlan-rfa1 1900000 uV   vdd-wlan-rfa2 1350000 uV
++ *
++ * The generic pwrseq consumer interface has no way to express that (it only
++ * enables supplies), and programming those values at boot through the board
++ * DT's regulator-min/max panics haydn, so they are applied here only when the
++ * switch is flipped at runtime.  A failure is therefore self-healing: the next
++ * boot comes up with the DT's (safe) voltages again.
++ */
++static bool force_wcn_rails;
++module_param(force_wcn_rails, bool, 0644);
++MODULE_PARM_DESC(force_wcn_rails,
++		 "Set the WCN supplies to the vendor WLAN operating voltages before enabling them");
++
++static const struct {
++	const char *supply;
++	u32 min_uv;
++	u32 max_uv;
++} wcn_rail_uv[] = {
++	{ "vddaon",	1012000, 1012000 },
++	{ "vddpmumx",	1012000, 1012000 },
++	{ "vddpmucx",	1012000, 1012000 },
++	{ "vddrfa0p95",	1012000, 1012000 },
++	{ "vddrfa1p3",	1350000, 1360000 },
++	{ "vddpcie1p3",	1350000, 1360000 },
++	{ "vddrfa1p9",	1900000, 1952000 },
++	{ "vddpcie1p9",	1900000, 1952000 },
++};
++
++static void pwrseq_qcom_wcn_apply_rail_uv(struct pwrseq_qcom_wcn_ctx *ctx)
++{
++	int i, j;
++
++	for (i = 0; i < ctx->pdata->num_vregs; i++) {
++		for (j = 0; j < ARRAY_SIZE(wcn_rail_uv); j++) {
++			int ret;
++
++			if (strcmp(ctx->regs[i].supply, wcn_rail_uv[j].supply))
++				continue;
++
++			ret = regulator_set_voltage(ctx->regs[i].consumer,
++						    wcn_rail_uv[j].min_uv,
++						    wcn_rail_uv[j].max_uv);
++			dev_info(ctx->dev, "%s set to %u..%u uV: %d\n",
++				 ctx->regs[i].supply, wcn_rail_uv[j].min_uv,
++				 wcn_rail_uv[j].max_uv, ret);
++			break;
++		}
++	}
++}
++
+ static int pwrseq_qcom_wcn_vregs_enable(struct pwrseq_device *pwrseq)
+ {
+ 	struct pwrseq_qcom_wcn_ctx *ctx = pwrseq_device_get_drvdata(pwrseq);
+ 
++	if (force_wcn_rails)
++		pwrseq_qcom_wcn_apply_rail_uv(ctx);
++
+ 	return regulator_bulk_enable(ctx->pdata->num_vregs, ctx->regs);
+ }
+ 
+@@ -466,6 +527,7 @@ static int pwrseq_qcom_wcn_probe(struct platform_device *pdev)
+ 		return -ENOMEM;
+ 
+ 	ctx->of_node = dev->of_node;
++	ctx->dev = dev;
+ 
+ 	ctx->pdata = device_get_match_data(dev);
+ 	if (!ctx->pdata)

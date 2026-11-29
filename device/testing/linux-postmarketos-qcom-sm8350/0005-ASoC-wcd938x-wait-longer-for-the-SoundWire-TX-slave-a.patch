@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 21:45:10 +0100
+Subject: [PATCH] ASoC: wcd938x: wait longer for the SoundWire TX slave, then
+ defer
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The TX slave is enumerated asynchronously by the SoundWire master and on
+SM8350 the attach can take several seconds after the codec leaves reset,
+longer than the original 2 s wait.  Wait up to 10 s and, if the slave
+still has not attached, return -EPROBE_DEFER so the card probe is retried
+instead of failing for the whole boot.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ sound/soc/codecs/wcd938x.c | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/sound/soc/codecs/wcd938x.c b/sound/soc/codecs/wcd938x.c
+index 9a9ea37ec..5a8db2d0e 100644
+--- a/sound/soc/codecs/wcd938x.c
++++ b/sound/soc/codecs/wcd938x.c
+@@ -3016,9 +3016,19 @@ static int wcd938x_soc_codec_probe(struct snd_soc_component *component)
+ 	unsigned int variant;
+ 	int ret, i;
+ 
+-	ret = sdw_slave_wait_for_init(wcd938x->tx_sdw_dev, 2000);
+-	if (ret)
++	/*
++	 * The TX slave is enumerated asynchronously by the SoundWire master:
++	 * on SM8350 the attach can take several seconds after the codec is
++	 * taken out of reset, which is longer than the original 2 s wait.
++	 * Wait longer and, if the slave still has not attached, defer so the
++	 * card probe is retried instead of failing for the whole boot.
++	 */
++	ret = sdw_slave_wait_for_init(wcd938x->tx_sdw_dev, 10000);
++	if (ret) {
++		if (ret == -ETIMEDOUT)
++			return -EPROBE_DEFER;
+ 		return ret;
++	}
+ 
+ 	snd_soc_component_init_regmap(component, wcd938x->regmap);
+ 

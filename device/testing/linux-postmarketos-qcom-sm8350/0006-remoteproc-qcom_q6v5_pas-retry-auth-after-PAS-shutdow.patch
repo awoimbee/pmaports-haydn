@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 21:45:10 +0100
+Subject: [PATCH] remoteproc: qcom_q6v5_pas: retry authentication after a PAS
+ shutdown
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The bootloader may have already loaded and authenticated an image for a
+remote processor (common for the modem: XBL stages the firmware but
+leaves the processor stopped).  TrustZone then rejects a new
+authentication with -EINVAL.
+
+Shut the remote down to clear that state and load/authenticate once more
+before giving up.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ drivers/remoteproc/qcom_q6v5_pas.c | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
+index a005546c2..5784da28b 100644
+--- a/drivers/remoteproc/qcom_q6v5_pas.c
++++ b/drivers/remoteproc/qcom_q6v5_pas.c
+@@ -335,6 +335,31 @@ static int qcom_pas_start(struct rproc *rproc)
+ 		goto release_pas_metadata;
+ 
+ 	ret = qcom_pas_prepare_and_auth_reset(pas->pas_ctx);
++	if (ret) {
++		/*
++		 * The bootloader may have already loaded and authenticated an
++		 * image for this remote processor (this is common for the
++		 * modem: XBL stages the firmware but leaves the processor
++		 * stopped).  TrustZone then rejects the new authentication
++		 * with -EINVAL.  Shut the remote down to clear that state and
++		 * load/authenticate once more before giving up.
++		 */
++		dev_warn(pas->dev,
++			 "authentication failed (%d), retrying after PAS shutdown\n",
++			 ret);
++
++		qcom_pas_shutdown(pas->pas_id);
++		qcom_pas_metadata_release(pas->pas_ctx);
++
++		ret = qcom_mdt_pas_load(pas->pas_ctx, pas->firmware,
++					rproc->firmware, &pas->mem_reloc);
++		if (!ret) {
++			qcom_pil_info_store(pas->info_name, pas->mem_phys,
++					    pas->mem_size);
++			ret = qcom_pas_prepare_and_auth_reset(pas->pas_ctx);
++		}
++	}
++
+ 	if (ret) {
+ 		dev_err(pas->dev,
+ 			"failed to authenticate image and release reset\n");

@@ -1,0 +1,77 @@
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Subject: [PATCH] ASoC: qcom: sm8250: drive the haydn CS35L41s over tertiary MI2S
+
+The Xiaomi Mi 11i amplifiers are not on the primary MI2S: the stock DT
+routes them through qcom,tert-mi2s-gpios (gpio120 sck, gpio121 data0,
+gpio122 ws, gpio124 data1) and the vendor machine driver uses the
+tertiary TDM backend for them.  Driving the primary bus meant the amps
+never saw SCLK: their PLL stayed unlocked and PUP_DONE never came.
+
+Use the tertiary MI2S link with SD1 (gpio124) as the data line, and tell
+each CS35L41 the real bit-clock rate so its PLL reference is programmed
+instead of keeping the 32.768 kHz reset value.  Configure both codec DAIs
+and map the first amplifier to the left channel and the second one to the
+right channel (each CS35L41 is mono).
+
+---
+diff --git c/sound/soc/qcom/sm8250.c w/sound/soc/qcom/sm8250.c
+index e2d48ba7e..32de48f95 100644
+--- c/sound/soc/qcom/sm8250.c
++++ w/sound/soc/qcom/sm8250.c
+@@ -15,6 +15,7 @@
+ #include "common.h"
+ #include "usb_offload_utils.h"
+ #include "sdw.h"
++#include "../codecs/cs35l41.h"
+ 
+ #define MI2S_BCLK_RATE		1536000
+ #define TDM_BCLK_RATE		12288000
+@@ -157,7 +158,17 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
+ 			Q6AFE_LPASS_CLK_ID_TER_MI2S_IBIT,
+ 			MI2S_BCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
+ 		snd_soc_dai_set_fmt(cpu_dai, fmt);
+-		snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
++		for_each_rtd_codec_dais(rtd, j, codec_dai) {
++			snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
++			/* The CS35L41 PLL references SCLK and keeps 32.768 kHz
++			 * as reference unless the machine driver says otherwise. */
++			snd_soc_dai_set_sysclk(codec_dai, 0, MI2S_BCLK_RATE,
++					       SNDRV_PCM_STREAM_PLAYBACK);
++			snd_soc_component_set_sysclk(codec_dai->component,
++						     CS35L41_CLKID_SCLK, 0,
++						     MI2S_BCLK_RATE,
++						     SNDRV_PCM_STREAM_PLAYBACK);
++		}
+ 		break;
+ 	case QUINARY_MI2S_RX:
+ 		codec_dai_fmt |= SND_SOC_DAIFMT_NB_NF | SND_SOC_DAIFMT_I2S;
+@@ -192,6 +203,14 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
+ 		for_each_rtd_codec_dais(rtd, j, codec_dai) {
+ 			ret = snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
+ 			snd_soc_dai_set_sysclk(codec_dai, 0, TDM_BCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
++			/* The CS35L41 PLL references SCLK and keeps the 32.768 kHz
++			 * reset value as its reference frequency unless told
++			 * otherwise.  Without the real TDM bit-clock rate it never
++			 * locks and the amplifier never reports PUP_DONE. */
++			snd_soc_component_set_sysclk(codec_dai->component,
++						     CS35L41_CLKID_SCLK, 0,
++						     TDM_BCLK_RATE,
++						     SNDRV_PCM_STREAM_PLAYBACK);
+ 			if (ret < 0) {
+ 				dev_err(rtd->dev, "TDM fmt err:%d\n", ret);
+ 				return ret;
+@@ -207,6 +226,14 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
+ 		for_each_rtd_codec_dais(rtd, j, codec_dai) {
+ 			ret = snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
+ 			snd_soc_dai_set_sysclk(codec_dai, 0, TDM_BCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
++			/* The CS35L41 PLL references SCLK and keeps the 32.768 kHz
++			 * reset value as its reference frequency unless told
++			 * otherwise.  Without the real TDM bit-clock rate it never
++			 * locks and the amplifier never reports PUP_DONE. */
++			snd_soc_component_set_sysclk(codec_dai->component,
++						     CS35L41_CLKID_SCLK, 0,
++						     TDM_BCLK_RATE,
++						     SNDRV_PCM_STREAM_PLAYBACK);
+ 			if (ret < 0) {
+ 				dev_err(rtd->dev, "TDM fmt err:%d\n", ret);
+ 				return ret;

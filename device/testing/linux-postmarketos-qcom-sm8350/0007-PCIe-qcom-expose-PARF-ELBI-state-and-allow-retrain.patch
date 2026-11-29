@@ -1,0 +1,194 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 21:45:10 +0100
+Subject: [PATCH] PCI: qcom: expose PARF/ELBI state and allow a link retrain
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bring-up diagnostics for endpoints that never leave Detect.Quiet: dump
+the PARF and ELBI registers through debugfs and provide a way to re-run
+the endpoint power-on and link-training sequence without rebooting.
+
+    cat  /sys/kernel/debug/<pcie dev>/state
+    echo 1 > /sys/kernel/debug/<pcie dev>/retrain
+
+No electrical setting is changed.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ drivers/pci/controller/dwc/pcie-qcom.c | 154 +++++++++++++++++++++++++
+ 1 file changed, 154 insertions(+)
+
+diff --git a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
+index b58a607b7..197b3b483 100644
+--- a/drivers/pci/controller/dwc/pcie-qcom.c
++++ b/drivers/pci/controller/dwc/pcie-qcom.c
+@@ -2133,6 +2133,158 @@ static int qcom_pcie_parse_legacy_binding(struct qcom_pcie *pcie)
+ 	return 0;
+ }
+ 
++/*
++ * ---------------------------------------------------------------------------
++ * Bring-up diagnostics.
++ *
++ * The WCN6855 endpoint on PCIe0 never leaves Detect.Quiet, and the RC keeps
++ * running afterwards (dw_pcie_wait_for_link() only fails hard on -ETIMEDOUT).
++ * Expose the PARF/ELBI state and provide a way to re-run the endpoint power-on
++ * and link-training sequence without rebooting, so the failure can be studied
++ * (and retried) from userspace:
++ *
++ *   cat  /sys/kernel/debug/<pcie dev>/state
++ *   echo 1 > /sys/kernel/debug/<pcie dev>/retrain
++ *
++ * No electrical setting is changed by any of this.
++ * ---------------------------------------------------------------------------
++ */
++static void qcom_pcie_dump_state(struct qcom_pcie *pcie)
++{
++	struct dw_pcie *pci = pcie->pci;
++	u32 parf_ltssm, elbi_stts = 0, elbi_ctrl = 0;
++	u16 offset, lnksta = 0;
++
++	offset = dw_pcie_find_capability(pci, PCI_CAP_ID_EXP);
++	if (offset)
++		lnksta = dw_pcie_readw_dbi(pci, offset + PCI_EXP_LNKSTA);
++
++	parf_ltssm = readl(pcie->parf + PARF_LTSSM);
++	if (pci->elbi_base) {
++		elbi_stts = readl(pci->elbi_base + ELBI_SYS_STTS);
++		elbi_ctrl = readl(pci->elbi_base + ELBI_SYS_CTRL);
++	}
++
++	dev_info(pci->dev,
++		 "diag: SYS_CTRL=%#010x PHY_CTRL=%#010x PHY_REFCLK=%#010x\n",
++		 readl(pcie->parf + PARF_SYS_CTRL),
++		 readl(pcie->parf + PARF_PHY_CTRL),
++		 readl(pcie->parf + PARF_PHY_REFCLK));
++	dev_info(pci->dev,
++		 "diag: PARF_LTSSM=%#010x ELBI_STTS=%#010x ELBI_CTRL=%#010x\n",
++		 parf_ltssm, elbi_stts, elbi_ctrl);
++	dev_info(pci->dev,
++		 "diag: LNKSTA=%#06x ltssm(parf)=%u ltssm(elbi)=%u link_up=%d\n",
++		 lnksta,
++		 (u32)FIELD_GET(PARF_LTSSM_STATE_MASK, parf_ltssm),
++		 (u32)FIELD_GET(ELBI_SYS_STTS_LTSSM_STATE_MASK, elbi_stts),
++		 dw_pcie_link_up(pci));
++}
++
++static int qcom_pcie_retrain(struct qcom_pcie *pcie)
++{
++	struct dw_pcie *pci = pcie->pci;
++	int ret;
++
++	dev_info(pci->dev, "diag: re-running endpoint power-on + link training\n");
++
++	qcom_pcie_perst_assert(pcie);
++	pci_pwrctrl_power_off_devices(pci->dev);
++	qcom_pcie_phy_power_off(pcie);
++	msleep(200);
++
++	ret = qcom_pcie_phy_power_on(pcie);
++	if (ret)
++		return ret;
++
++	if (!pci->pp.skip_pwrctrl_off) {
++		ret = pci_pwrctrl_power_on_devices(pci->dev);
++		if (ret)
++			return ret;
++	}
++
++	qcom_pcie_perst_deassert(pcie);
++
++	if (pcie->cfg->ops->ltssm_enable)
++		pcie->cfg->ops->ltssm_enable(pcie);
++
++	msleep(1500);
++
++	qcom_pcie_dump_state(pcie);
++
++	return dw_pcie_link_up(pci) ? 0 : -ENODEV;
++}
++
++static int qcom_pcie_dbg_state_show(struct seq_file *s, void *unused)
++{
++	struct qcom_pcie *pcie = s->private;
++	struct dw_pcie *pci = pcie->pci;
++	u32 ltssm, stts = 0;
++	u16 offset, lnksta = 0;
++
++	offset = dw_pcie_find_capability(pci, PCI_CAP_ID_EXP);
++	if (offset)
++		lnksta = dw_pcie_readw_dbi(pci, offset + PCI_EXP_LNKSTA);
++
++	ltssm = readl(pcie->parf + PARF_LTSSM);
++	if (pci->elbi_base)
++		stts = readl(pci->elbi_base + ELBI_SYS_STTS);
++
++	seq_printf(s, "parf_sys_ctrl    %#010x\n", readl(pcie->parf + PARF_SYS_CTRL));
++	seq_printf(s, "parf_phy_ctrl    %#010x\n", readl(pcie->parf + PARF_PHY_CTRL));
++	seq_printf(s, "parf_phy_refclk  %#010x\n", readl(pcie->parf + PARF_PHY_REFCLK));
++	seq_printf(s, "parf_ltssm       %#010x (state %lu)\n", ltssm,
++		   FIELD_GET(PARF_LTSSM_STATE_MASK, ltssm));
++	seq_printf(s, "elbi_sys_stts    %#010x (state %lu)\n", stts,
++		   FIELD_GET(ELBI_SYS_STTS_LTSSM_STATE_MASK, stts));
++	seq_printf(s, "lnksta           %#06x\n", lnksta);
++	seq_printf(s, "link_up          %d\n", dw_pcie_link_up(pci));
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(qcom_pcie_dbg_state);
++
++static ssize_t qcom_pcie_dbg_retrain_write(struct file *file,
++					   const char __user *ubuf,
++					   size_t len, loff_t *ppos)
++{
++	struct qcom_pcie *pcie = file->private_data;
++	int ret;
++
++	ret = qcom_pcie_retrain(pcie);
++	if (ret && ret != -ENODEV)
++		return ret;
++
++	return len;
++}
++
++static const struct file_operations qcom_pcie_dbg_retrain_fops = {
++	.owner = THIS_MODULE,
++	.write = qcom_pcie_dbg_retrain_write,
++	.open = simple_open,
++	.llseek = noop_llseek,
++};
++
++static void qcom_pcie_diag_init(struct qcom_pcie *pcie)
++{
++	struct dw_pcie *pci = pcie->pci;
++
++	if (dw_pcie_link_up(pci))
++		return;
++
++	qcom_pcie_dump_state(pcie);
++
++	pcie->debugfs = debugfs_create_dir(dev_name(pci->dev), NULL);
++	if (IS_ERR_OR_NULL(pcie->debugfs)) {
++		pcie->debugfs = NULL;
++		return;
++	}
++
++	debugfs_create_file("state", 0444, pcie->debugfs, pcie,
++			    &qcom_pcie_dbg_state_fops);
++	debugfs_create_file("retrain", 0200, pcie->debugfs, pcie,
++			    &qcom_pcie_dbg_retrain_fops);
++}
++
+ static int qcom_pcie_probe(struct platform_device *pdev)
+ {
+ 	struct qcom_pcie_perst *perst, *tmp_perst;
+@@ -2319,6 +2471,8 @@ static int qcom_pcie_probe(struct platform_device *pdev)
+ 	if (pcie->mhi)
+ 		qcom_pcie_init_debugfs(pcie);
+ 
++	qcom_pcie_diag_init(pcie);
++
+ 	return 0;
+ 
+ err_host_deinit:

@@ -1,0 +1,78 @@
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Subject: [PATCH] ASoC: qcom: q6afe: keep the LPASS core hardware-vote client handle
+
+The AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST response payload is the
+client handle returned by the DSP, not an aprv2_ibasic_rsp_result_t.  The
+driver read past the four-byte payload for a status, discarded the handle
+and then sent the unvote request with a zero handle.  The DSP rejects that
+with ADSP_EFAILED (0x1), so every q6afecc macro/dcodec clock unvote fails
+and the votes leak for the lifetime of the boot:
+
+  qcom-q6afe aprsvc:service:4:4: cmd = 0x100f6 returned error = 0x1
+  qcom-q6afe aprsvc:service:4:4: Unknown cmd 0x100f6
+
+Store the handle per hardware block and pass it back on unvote.
+
+---
+diff --git c/sound/soc/qcom/qdsp6/q6afe.c w/sound/soc/qcom/qdsp6/q6afe.c
+index f0ff1350e..e03d62098 100644
+--- c/sound/soc/qcom/qdsp6/q6afe.c
++++ w/sound/soc/qcom/qdsp6/q6afe.c
+@@ -387,6 +387,8 @@
+ #define AFE_CMD_RESP_NONE	1
+ #define AFE_CLK_TOKEN		1024
+ 
++#define Q6AFE_LPASS_CORE_HW_VOTE_MAX	8
++
+ struct q6afe {
+ 	struct apr_device *apr;
+ 	struct device *dev;
+@@ -396,6 +398,7 @@ struct q6afe {
+ 	wait_queue_head_t wait;
+ 	struct list_head port_list;
+ 	spinlock_t port_list_lock;
++	u32 lpass_core_hw_client_handle[Q6AFE_LPASS_CORE_HW_VOTE_MAX];
+ };
+ 
+ struct afe_port_cmd_device_start {
+@@ -1043,8 +1046,21 @@ static int q6afe_callback(struct apr_device *adev, const struct apr_resp_pkt *da
+ 	}
+ 		break;
+ 	case AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST:
++		/* The response payload is the client handle returned by the
++		 * DSP, not a status.  The handle must be passed back on the
++		 * unvote request, otherwise the DSP rejects it with EFAILED.
++		 */
++		if (data->payload_size >= sizeof(u32) &&
++		    hdr->token < Q6AFE_LPASS_CORE_HW_VOTE_MAX) {
++			u32 handle;
++
++			memcpy(&handle, data->payload, sizeof(handle));
++			afe->lpass_core_hw_client_handle[hdr->token] =
++				le32_to_cpu(handle);
++		}
++
+ 		afe->result.opcode = hdr->opcode;
+-		afe->result.status = res->status;
++		afe->result.status = 0;
+ 		wake_up(&afe->wait);
+ 		break;
+ 	default:
+@@ -1953,10 +1969,15 @@ int q6afe_vote_lpass_core_hw(struct device *dev, uint32_t hw_block_id,
+ 
+ 	ret = afe_apr_send_pkt(afe, pkt, NULL,
+ 			       AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST);
+-	if (ret)
++	if (ret) {
+ 		dev_err(afe->dev, "AFE failed to vote (%d)\n", hw_block_id);
++		return ret;
++	}
+ 
+-	return ret;
++	if (client_handle && hw_block_id < Q6AFE_LPASS_CORE_HW_VOTE_MAX)
++		*client_handle = afe->lpass_core_hw_client_handle[hw_block_id];
++
++	return 0;
+ }
+ EXPORT_SYMBOL(q6afe_vote_lpass_core_hw);
+ 

@@ -1,0 +1,62 @@
+From 6e1ca58c2ed8bfefdbc0c7e8466e68845ffbbb1f Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Mon, 30 Nov 2026 10:47:50 +0100
+Subject: [PATCH] power: supply: qcom_battmgr: handle short/oversized SM8350
+ payloads
+
+---
+ drivers/power/supply/qcom_battmgr.c | 24 ++++++++++++++++++++----
+ 1 file changed, 20 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+index 7716eb9e1..b59f2c88e 100644
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -1376,27 +1376,43 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
+ 	if (payload_len < sizeof(__le32)) {
+ 		dev_warn(battmgr->dev, "invalid payload length for %#x: %zd\n",
+ 			 opcode, len);
+-		return;
++		battmgr->error = -ENODATA;
++		goto out_complete;
+ 	}
+ 
+ 	switch (opcode) {
+ 	case BATTMGR_BAT_PROPERTY_GET:
+ 		property = le32_to_cpu(resp->intval.property);
+ 		if (property == BATT_MODEL_NAME) {
++			/* This firmware answers the model-name request with a
++			 * plain intval (usually result = -ENODATA) instead of
++			 * the string structure. */
++			if (payload_len == sizeof(resp->intval)) {
++				battmgr->error =
++					le32_to_cpu(resp->intval.result);
++				goto out_complete;
++			}
+ 			if (payload_len != sizeof(resp->strval)) {
+ 				dev_warn(battmgr->dev,
+ 					 "invalid payload length for BATT_MODEL_NAME request: %zd\n",
+ 					 payload_len);
+ 				battmgr->error = -ENODATA;
+-				return;
++				goto out_complete;
+ 			}
+ 		} else {
+-			if (payload_len != sizeof(resp->intval)) {
++			/* The SM8350 firmware returns a full battery
++			 * structure for the TTF/TTE requests; the value we
++			 * need is still at the start of the intval. */
++			bool ttf = property == BATT_TTF_AVG ||
++				   property == BATT_TTE_AVG;
++
++			if (payload_len != sizeof(resp->intval) &&
++			    !(ttf && payload_len > sizeof(resp->intval))) {
+ 				dev_warn(battmgr->dev,
+ 					 "invalid payload length for %#x request: %zd\n",
+ 					 property, payload_len);
+ 				battmgr->error = -ENODATA;
+-				return;
++				goto out_complete;
+ 			}
+ 
+ 			battmgr->error = le32_to_cpu(resp->intval.result);

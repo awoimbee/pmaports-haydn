@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 21:45:11 +0100
+Subject: [PATCH] wifi: ath11k: support the WCN6851-class WCN6855 hw1.x parts
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The Xiaomi Mi 11i (haydn) carries a WCN6851-class part, an earlier
+WCN6855 revision ("hw1.x"): TCSR_SOC_HW_VERSION reads 0x0110 and the
+stock cnss log reports soc_id 0x400c0110 with chip_family 0xb.  It
+reports major 1, which upstream rejects, while its target capability and
+firmware are the WCN6855 hw2.0 generation, so use the hw2.0
+configuration.
+
+Its firmware (WLAN.HSP.1.1.c3-00260) crashes in WMI init - "firmware
+crashed: MHI_CB_EE_RDDM" then "failed to receive wmi unified ready
+event" - when the host advertises 4 vdevs, so advertise the 3 this
+firmware generation supports.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ drivers/net/wireless/ath/ath11k/core.c | 10 +++++++++-
+ drivers/net/wireless/ath/ath11k/pci.c  | 11 +++++++++++
+ 2 files changed, 20 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/ath/ath11k/core.c b/drivers/net/wireless/ath/ath11k/core.c
+index 8039124e7..d901b9d95 100644
+--- a/drivers/net/wireless/ath/ath11k/core.c
++++ b/drivers/net/wireless/ath/ath11k/core.c
+@@ -445,7 +445,15 @@ static const struct ath11k_hw_params ath11k_hw_params[] = {
+ 		.coldboot_cal_ftm = false,
+ 		.cbcal_restart_fw = false,
+ 		.fw_mem_mode = 0,
+-		.num_vdevs = 4,
++		/*
++		 * The WCN6851-class part on haydn ships the original vendor
++		 * firmware build (WLAN.HSP.1.1.c3-00260).  That firmware crashes
++		 * in WMI init - "firmware crashed: MHI_CB_EE_RDDM" then "failed
++		 * to receive wmi unified ready event" - when the host advertises
++		 * 4 vdevs.  This firmware generation supports 3; the bump to 4
++		 * in ath-next targets the newer hw2.x firmware.
++		 */
++		.num_vdevs = 3,
+ 		.num_peers = 512,
+ 		.supports_suspend = true,
+ 		.hal_desc_sz = sizeof(struct hal_rx_desc_wcn6855),
+diff --git a/drivers/net/wireless/ath/ath11k/pci.c b/drivers/net/wireless/ath/ath11k/pci.c
+index a163168f3..1e91d2723 100644
+--- a/drivers/net/wireless/ath/ath11k/pci.c
++++ b/drivers/net/wireless/ath/ath11k/pci.c
+@@ -1035,6 +1035,17 @@ static int ath11k_pci_probe(struct pci_dev *pdev,
+ 		ath11k_pci_read_hw_version(ab, &soc_hw_version_major,
+ 					   &soc_hw_version_minor);
+ 		switch (soc_hw_version_major) {
++		/*
++		 * Xiaomi haydn carries a WCN6851-class part (an earlier WCN6855
++		 * revision, "hw1.x"): TCSR_SOC_HW_VERSION reads 0x0110 and the
++		 * stock cnss log reports soc_id 0x400c0110 with chip_family 0xb.
++		 * It reports major 1, which upstream rejects, while its target
++		 * capability and firmware are the WCN6855 hw2.0 generation, so
++		 * use the hw2.0 configuration.
++		 */
++		case 1:
++			ab->hw_rev = ATH11K_HW_WCN6855_HW20;
++			break;
+ 		case 2:
+ 			switch (soc_hw_version_minor) {
+ 			case 0x00:

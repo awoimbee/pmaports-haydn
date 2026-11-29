@@ -1,0 +1,1064 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 21:45:08 +0100
+Subject: [PATCH] input: focaltech_fts: add FocalTech FT5x06-family SPI
+ touchscreen driver
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The FT5652 on the Xiaomi Mi 11i (SM8350) speaks FocalTech's own framed
+SPI protocol (command byte, length, CRC-16/KERMIT), not the I2C register
+protocol supported by edt-ft5x06.
+
+The touch report must be fetched as one 90-byte burst from register 0x01;
+shorter reads return a CRC-valid all-0xff buffer and do not acknowledge
+the interrupt.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ .../input/touchscreen/focaltech,fts.yaml      |  92 ++
+ drivers/input/touchscreen/Kconfig             |  14 +
+ drivers/input/touchscreen/Makefile            |   1 +
+ drivers/input/touchscreen/focaltech_fts.c     | 896 ++++++++++++++++++
+ 4 files changed, 1003 insertions(+)
+ create mode 100644 Documentation/devicetree/bindings/input/touchscreen/focaltech,fts.yaml
+ create mode 100644 drivers/input/touchscreen/focaltech_fts.c
+
+diff --git a/Documentation/devicetree/bindings/input/touchscreen/focaltech,fts.yaml b/Documentation/devicetree/bindings/input/touchscreen/focaltech,fts.yaml
+new file mode 100644
+index 000000000..638d33bd6
+--- /dev/null
++++ b/Documentation/devicetree/bindings/input/touchscreen/focaltech,fts.yaml
+@@ -0,0 +1,92 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/input/touchscreen/focaltech,fts.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: FocalTech FT5x06-family touchscreen controller on SPI
++
++maintainers:
++  - haydn mainline bring-up <nobody@example.com>
++
++description:
++  FocalTech touchscreen controllers of the FT5x06 family (FT5652, FT8756, ...)
++  share the FT5x06 register map but use FocalTech's framed SPI protocol instead
++  of I2C.  They are therefore handled by a separate driver.
++
++properties:
++  compatible:
++    enum:
++      - focaltech,fts
++      - focaltech,ft5652
++
++  reg:
++    maxItems: 1
++
++  interrupts:
++    maxItems: 1
++
++  reset-gpios:
++    maxItems: 1
++    description: Active low reset line.
++
++  vdd-supply:
++    description: Digital/analog core supply.
++
++  vcc-supply:
++    description: I/O supply.
++
++  touchscreen-size-x:
++    $ref: /schemas/types.yaml#/definitions/uint32
++    description: Panel width in pixels.
++
++  touchscreen-size-y:
++    $ref: /schemas/types.yaml#/definitions/uint32
++    description: Panel height in pixels.
++
++  focaltech,display-coords:
++    $ref: /schemas/types.yaml#/definitions/uint32-array
++    description:
++      Four entries <x_min y_min x_max y_max> describing the controller's
++      coordinate space in the vendor's "10x" units.  The controller itself
++      reports 16x, so the raw maximum is this value multiplied by 16/10.
++    items:
++      - description: minimum x
++      - description: minimum y
++      - description: maximum x
++      - description: maximum y
++
++required:
++  - compatible
++  - reg
++  - interrupts
++  - reset-gpios
++  - vdd-supply
++  - touchscreen-size-x
++  - touchscreen-size-y
++
++additionalProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/gpio/gpio.h>
++    #include <dt-bindings/interrupt-controller/irq.h>
++
++    spi {
++        #address-cells = <1>;
++        #size-cells = <0>;
++
++        touchscreen@0 {
++            compatible = "focaltech,fts";
++            reg = <0>;
++            spi-max-frequency = <6000000>;
++            interrupt-parent = <&tlmm>;
++            interrupts = <23 IRQ_TYPE_EDGE_FALLING>;
++            reset-gpios = <&tlmm 22 GPIO_ACTIVE_LOW>;
++            vdd-supply = <&touch_avdd>;
++            vcc-supply = <&pm8350c_l2>;
++            touchscreen-size-x = <1080>;
++            touchscreen-size-y = <2400>;
++            focaltech,display-coords = <0 0 10800 24000>;
++        };
++    };
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index 010e2ac5d..f2e56b073 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -818,6 +818,20 @@ config TOUCHSCREEN_EDT_FT5X06
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called edt-ft5x06.
+ 
++config TOUCHSCREEN_FOCALTECH_FTS
++	tristate "FocalTech FT5x06-family touchscreen over SPI"
++	depends on SPI
++	help
++	  Say Y here if you have a FocalTech touchscreen controller from the
++	  FT5x06 family (for example the FT5652) connected over SPI.  These
++	  parts share the FT5x06 register map but use FocalTech's own framed
++	  SPI protocol, so they are not supported by the I2C driver above.
++
++	  If unsure, say N.
++
++	  To compile this driver as a module, choose M here: the
++	  module will be called focaltech_fts.
++
+ config TOUCHSCREEN_RASPBERRYPI_FW
+ 	tristate "Raspberry Pi's firmware base touch screen support"
+ 	depends on RASPBERRYPI_FIRMWARE || (RASPBERRYPI_FIRMWARE=n && COMPILE_TEST)
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+index 25f6ec0dc..3b6c6a5cc 100644
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -33,6 +33,7 @@ obj-$(CONFIG_TOUCHSCREEN_DA9034)	+= da9034-ts.o
+ obj-$(CONFIG_TOUCHSCREEN_DA9052)	+= da9052_tsi.o
+ obj-$(CONFIG_TOUCHSCREEN_DYNAPRO)	+= dynapro.o
+ obj-$(CONFIG_TOUCHSCREEN_EDT_FT5X06)	+= edt-ft5x06.o
++obj-$(CONFIG_TOUCHSCREEN_FOCALTECH_FTS)	+= focaltech_fts.o
+ obj-$(CONFIG_TOUCHSCREEN_HAMPSHIRE)	+= hampshire.o
+ obj-$(CONFIG_TOUCHSCREEN_HYCON_HY46XX)	+= hycon-hy46xx.o
+ obj-$(CONFIG_TOUCHSCREEN_GUNZE)		+= gunze.o
+diff --git a/drivers/input/touchscreen/focaltech_fts.c b/drivers/input/touchscreen/focaltech_fts.c
+new file mode 100644
+index 000000000..8194a3b01
+--- /dev/null
++++ b/drivers/input/touchscreen/focaltech_fts.c
+@@ -0,0 +1,896 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * FocalTech FT5x06-family touchscreen controller (FT5652 and friends) on SPI.
++ *
++ * The controller uses a small framed SPI protocol.  Every transaction starts
++ * with a four byte header
++ *
++ *	[reg] [ctrl] [len_hi] [len_lo]  [3 dummy bytes]  [payload ...]
++ *
++ * where ctrl bit 7 selects a read, bit 5 enables the CRC and the length is the
++ * number of payload bytes in this direction.  For reads the payload is followed
++ * by a CRC-16/KERMIT of it, little endian.  The byte clocked back in the
++ * position of ctrl is a status byte: bits 0xa0 must read back as zero.
++ *
++ * Register map (confirmed against the vendor driver):
++ *
++ *	0x00  work mode (0x40 = factory, 0x00 = normal)
++ *	0x01  gesture/factory byte
++ *	0x02  number of touch points
++ *	0x03+ touch points, 6 bytes each:
++ *	      [x high nibble | event(2)][x low][y high nibble | id][y low]
++ *	      [x low nibble | y low nibble][area]
++ *
++ * The whole report is fetched as one 90 byte burst starting at register 0x01,
++ * exactly like the vendor driver.  Shorter bursts are answered with 0xff and
++ * do not clear the controller's interrupt line.
++ *
++ * This "incell" variant packs 16 bit coordinates as
++ *
++ *	x = (p[4] & 0xf0) >> 4 | p[1] << 4 | (p[0] & 0x0f) << 12
++ *	y = (p[4] & 0x0f)      | p[3] << 4 | (p[2] & 0x0f) << 12
++ *
++ * with the event in p[0] >> 6, the tracking id in p[2] >> 4 and the contact
++ * area in p[5] >> 4.  The controller's coordinate space is a fixed multiple of
++ * the panel resolution (measured: 16x on haydn, i.e. 17280 x 38400), derived
++ * from the "focaltech,display-coords" property, which is expressed in 10x
++ * panel space (10800 x 24000 here).
++ */
++
++#include <linux/delay.h>
++#include <linux/completion.h>
++#include <linux/debugfs.h>
++#include <linux/device.h>
++#include <linux/gpio/consumer.h>
++#include <linux/input.h>
++#include <linux/input/mt.h>
++#include <linux/interrupt.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/property.h>
++#include <linux/regulator/consumer.h>
++#include <linux/seq_file.h>
++#include <linux/spi/spi.h>
++#include <linux/string.h>
++#include <linux/uaccess.h>
++
++#define FTS_HDR_LEN		4
++#define FTS_DUMMY_BYTES		3
++#define FTS_READ_CRC		0x20
++#define FTS_READ		0x80
++#define FTS_STATUS_MASK		0xa0
++#define FTS_RETRIES		3
++#define FTS_CS_DELAY_US		150
++#define FTS_XFER_TIMEOUT_MS	200
++
++#define FTS_REG_GESTURE_MODE	0x01
++#define FTS_REG_TD_STATUS	0x02
++#define FTS_REG_POINTS		0x03
++#define FTS_REG_DEVICE_MODE	0x00
++#define FTS_REG_INT_CNT		0x8f
++#define FTS_REG_FLOW_WORK_CNT	0x91
++#define FTS_REG_MONITOR_MODE	0x86
++#define FTS_REG_CHARGER_MODE	0x8b
++#define FTS_REG_GLOVE_MODE	0xc0
++#define FTS_REG_GAMEMODE	0xc1
++#define FTS_REG_GESTURE_EN	0xd0
++#define FTS_REG_CHIP_ID		0xa3
++#define FTS_REG_CHIP_ID2	0x9f
++#define FTS_REG_POWER_MODE	0xa5
++#define FTS_REG_FW_VER		0xa6
++
++#define FTS_MAX_POINTS		10
++#define FTS_MAX_ID		0x0a
++#define FTS_POINT_LEN		6
++
++#define FTS_CHIP_ID_H		0x56
++#define FTS_CHIP_ID_L		0x52
++
++#define FTS_EVENT_DOWN		0
++#define FTS_EVENT_UP		1
++#define FTS_EVENT_CONTACT	2
++
++#define FTS_BUF_LEN		128
++
++struct fts_data {
++	struct spi_device *spi;
++	struct input_dev *input;
++	struct gpio_desc *reset_gpio;
++	struct regulator *vdd;
++	struct regulator *vcc;
++
++	struct mutex lock;	/* serialises bus access */
++	struct completion xfer_done;
++	u8 *tx;
++	u8 *rx;
++
++	u32 size_x;		/* panel pixels */
++	u32 size_y;
++	u32 raw_x;		/* controller coordinate space */
++	u32 raw_y;
++
++	int irq;
++	unsigned long touchs;
++	bool disabled;
++	bool broken;
++
++	u8 burst[128];
++	unsigned int burst_len;
++	u8 burst_reg;
++
++	unsigned int irq_count;
++	unsigned int irq_errs;
++	u8 last_count;
++	u8 max_count;
++	struct dentry *debugfs;
++};
++
++static u16 fts_crc16_kermit(const u8 *data, size_t len)
++{
++	u16 crc = 0xffff;
++	size_t i;
++	int bit;
++
++	for (i = 0; i < len; i++) {
++		crc ^= data[i];
++		for (bit = 0; bit < 8; bit++)
++			crc = (crc & 1) ? (crc >> 1) ^ 0x8408 : crc >> 1;
++	}
++
++	return crc;
++}
++
++/*
++ * spi_sync() waits for the controller without any timeout, so a transfer whose
++ * completion never arrives hangs the caller for ever - and with it our bus
++ * mutex, which takes the whole touchscreen down until the next reboot.  Wait
++ * ourselves and latch the controller as broken instead.
++ *
++ * The completion lives in fts_data, not on the stack: a transfer that times out
++ * may still complete later, and it must not scribble on a dead stack frame.
++ * Once timed out the controller is never used again, so a late completion is
++ * harmless.
++ */
++static void fts_xfer_complete(void *context)
++{
++	complete(context);
++}
++
++static int fts_xfer(struct fts_data *ts, size_t len)
++{
++	struct spi_transfer xfer = {
++		.tx_buf = ts->tx,
++		.rx_buf = ts->rx,
++		.len = len,
++	};
++	struct spi_message msg;
++	int ret;
++
++	reinit_completion(&ts->xfer_done);
++
++	spi_message_init(&msg);
++	spi_message_add_tail(&xfer, &msg);
++	msg.complete = fts_xfer_complete;
++	msg.context = &ts->xfer_done;
++
++	ret = spi_async(ts->spi, &msg);
++	if (ret)
++		return ret;
++
++	if (!wait_for_completion_timeout(&ts->xfer_done,
++					 msecs_to_jiffies(FTS_XFER_TIMEOUT_MS))) {
++		if (!ts->broken)
++			dev_err(&ts->spi->dev,
++				"transfer timed out, disabling controller\n");
++		ts->broken = true;
++		return -ETIMEDOUT;
++	}
++
++	return msg.status;
++}
++
++/* Lock must be held. */
++static int fts_read_locked(struct fts_data *ts, u8 reg, u8 *buf, size_t len)
++{
++	size_t total = FTS_HDR_LEN + FTS_DUMMY_BYTES + len + 2;
++	size_t off = FTS_HDR_LEN + FTS_DUMMY_BYTES;
++	u16 crc;
++	int ret = -EIO;
++	int i;
++
++	if (len == 0 || total > FTS_BUF_LEN)
++		return -EINVAL;
++	if (ts->broken)
++		return -EIO;
++
++	memset(ts->tx, 0, total);
++	ts->tx[0] = reg;
++	ts->tx[1] = FTS_READ | FTS_READ_CRC;
++	ts->tx[2] = (len >> 8) & 0xff;
++	ts->tx[3] = len & 0xff;
++
++	for (i = 0; i < FTS_RETRIES; i++) {
++		memset(ts->rx, 0, total);
++		ret = fts_xfer(ts, total);
++		if (ret)
++			goto retry;
++		if (ts->rx[3] & FTS_STATUS_MASK) {
++			ret = -EBUSY;
++			goto retry;
++		}
++
++		crc = ts->rx[off + len] | ts->rx[off + len + 1] << 8;
++		if (crc != fts_crc16_kermit(&ts->rx[off], len)) {
++			ret = -EIO;
++			goto retry;
++		}
++
++		memcpy(buf, &ts->rx[off], len);
++		udelay(FTS_CS_DELAY_US);
++		return 0;
++
++retry:
++		udelay(FTS_CS_DELAY_US);
++	}
++
++	dev_dbg(&ts->spi->dev, "read of 0x%02x failed: %d\n", reg, ret);
++	return ret;
++}
++
++/* Lock must be held. */
++static int fts_write_locked(struct fts_data *ts, u8 reg, const u8 *buf,
++			    size_t len)
++{
++	size_t total = FTS_HDR_LEN + FTS_DUMMY_BYTES + len;
++	int ret = -EIO;
++	int i;
++
++	if (total > FTS_BUF_LEN)
++		return -EINVAL;
++	if (ts->broken)
++		return -EIO;
++
++	memset(ts->tx, 0, total);
++	ts->tx[0] = reg;
++	ts->tx[1] = 0;			/* write, no crc */
++	ts->tx[2] = (len >> 8) & 0xff;
++	ts->tx[3] = len & 0xff;
++	memcpy(&ts->tx[FTS_HDR_LEN + FTS_DUMMY_BYTES], buf, len);
++
++	for (i = 0; i < FTS_RETRIES; i++) {
++		memset(ts->rx, 0, total);
++		ret = fts_xfer(ts, total);
++		if (!ret && !(ts->rx[3] & FTS_STATUS_MASK)) {
++			udelay(FTS_CS_DELAY_US);
++			return 0;
++		}
++		ret = -EIO;
++		udelay(FTS_CS_DELAY_US);
++	}
++
++	dev_dbg(&ts->spi->dev, "write of 0x%02x failed: %d\n", reg, ret);
++	return ret;
++}
++
++static int fts_read_reg(struct fts_data *ts, u8 reg, u8 *val)
++{
++	int ret;
++
++	mutex_lock(&ts->lock);
++	ret = fts_read_locked(ts, reg, val, 1);
++	mutex_unlock(&ts->lock);
++
++	return ret;
++}
++
++static int fts_write_reg(struct fts_data *ts, u8 reg, u8 val)
++{
++	int ret;
++
++	mutex_lock(&ts->lock);
++	ret = fts_write_locked(ts, reg, &val, 1);
++	mutex_unlock(&ts->lock);
++
++	return ret;
++}
++
++static void fts_reset(struct fts_data *ts)
++{
++	gpiod_set_value_cansleep(ts->reset_gpio, 1);
++	msleep(1);
++	gpiod_set_value_cansleep(ts->reset_gpio, 0);
++	msleep(200);
++}
++
++static int fts_power_on(struct fts_data *ts)
++{
++	int ret;
++
++	ret = regulator_enable(ts->vcc);
++	if (ret)
++		return ret;
++	msleep(1);
++
++	ret = regulator_enable(ts->vdd);
++	if (ret) {
++		regulator_disable(ts->vcc);
++		return ret;
++	}
++
++	msleep(10);
++
++	return 0;
++}
++
++static void fts_power_off(struct fts_data *ts)
++{
++	gpiod_set_value_cansleep(ts->reset_gpio, 1);
++	msleep(1);
++	regulator_disable(ts->vdd);
++	regulator_disable(ts->vcc);
++}
++
++static int fts_read_id(struct fts_data *ts);
++
++/*
++ * The bootloader leaves the controller running its firmware.  Resetting it
++ * would throw that away and leave the touch engine publishing 0xff until it is
++ * re-initialised, which the vendor driver never does either.  Only reset as a
++ * last resort when the controller does not answer at all.
++ */
++static int fts_start(struct fts_data *ts)
++{
++	int ret;
++
++	ret = fts_read_id(ts);
++	if (!ret)
++		return 0;
++
++	dev_info(&ts->spi->dev, "no answer, resetting the controller\n");
++	fts_reset(ts);
++
++	return fts_read_id(ts);
++}
++
++/*
++ * The controller answers with 0xefef (and other junk) for a few hundred
++ * milliseconds after a reset, so insist on the real id instead of accepting
++ * whatever the first successful read returns.
++ */
++static int fts_read_id(struct fts_data *ts)
++{
++	u8 id_h = 0, id_l = 0;
++	int ret;
++	int i;
++
++	for (i = 0; i < 40; i++) {
++		ret = fts_read_reg(ts, FTS_REG_CHIP_ID, &id_h);
++		if (!ret)
++			ret = fts_read_reg(ts, FTS_REG_CHIP_ID2, &id_l);
++		if (!ret && id_h == FTS_CHIP_ID_H && id_l == FTS_CHIP_ID_L) {
++			dev_info(&ts->spi->dev, "FocalTech chip id 0x%02x%02x\n",
++				 id_h, id_l);
++			return 0;
++		}
++		msleep(50);
++	}
++
++	dev_err(&ts->spi->dev, "unexpected chip id 0x%02x%02x\n", id_h, id_l);
++	return -ENODEV;
++}
++
++static void fts_report(struct fts_data *ts, const u8 *points, int count)
++{
++	struct input_dev *input = ts->input;
++	unsigned long touchs = 0;
++	bool reported = false;
++	int i;
++
++	for (i = 0; i < count; i++) {
++		const u8 *p = &points[i * FTS_POINT_LEN];
++		u32 x, y, id;
++		int event;
++
++		event = p[0] >> 6;
++		id = p[2] >> 4;
++		if (id >= FTS_MAX_ID)
++			continue;
++
++		x = ((p[4] & 0xf0) >> 4) | (p[1] << 4) | ((p[0] & 0x0f) << 12);
++		y = (p[4] & 0x0f) | (p[3] << 4) | ((p[2] & 0x0f) << 12);
++
++		input_mt_slot(input, id);
++		reported = true;
++
++		if (event == FTS_EVENT_UP) {
++			input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
++			continue;
++		}
++		if (event != FTS_EVENT_DOWN && event != FTS_EVENT_CONTACT)
++			continue;
++
++		x = min(x * ts->size_x / ts->raw_x, ts->size_x - 1);
++		y = min(y * ts->size_y / ts->raw_y, ts->size_y - 1);
++
++		input_mt_report_slot_state(input, MT_TOOL_FINGER, true);
++		input_report_abs(input, ABS_MT_POSITION_X, x);
++		input_report_abs(input, ABS_MT_POSITION_Y, y);
++		input_report_abs(input, ABS_MT_TOUCH_MAJOR, max(p[5] >> 4, 1));
++		touchs |= BIT(id);
++	}
++
++	/* Release anything the controller stopped reporting. */
++	for (i = 0; i < FTS_MAX_ID; i++) {
++		if (!(ts->touchs & BIT(i)) || (touchs & BIT(i)))
++			continue;
++		input_mt_slot(input, i);
++		input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
++		reported = true;
++	}
++
++	ts->touchs = touchs;
++
++	if (reported) {
++		input_report_key(input, BTN_TOUCH, touchs ? 1 : 0);
++		input_sync(input);
++	}
++}
++
++/*
++ * The touch report is fetched exactly like the vendor driver does it: one
++ * 90 byte burst starting at register 0x01 (63 bytes of touch data plus 28
++ * bytes of gesture data minus the command byte).  Shorter bursts are refused
++ * by the controller (they come back as 0xff) and do not acknowledge the
++ * interrupt, which is why they never clear the INT line.
++ *
++ * Layout in the returned buffer:
++ *
++ *	[0] gesture/factory byte  (reg 0x01)
++ *	[1] number of points      (reg 0x02)
++ *	[2] first point           (reg 0x03)
++ */
++#define FTS_TOUCH_DATA_LEN	(3 + FTS_POINT_LEN * FTS_MAX_POINTS)
++#define FTS_GESTURE_DATA_LEN	28
++#define FTS_REPORT_REG		0x01
++#define FTS_REPORT_LEN		(FTS_TOUCH_DATA_LEN + FTS_GESTURE_DATA_LEN - 1)
++#define FTS_REPORT_COUNT	1
++#define FTS_REPORT_POINTS	2
++
++static int fts_read_report(struct fts_data *ts, u8 *buf)
++{
++	return fts_read_locked(ts, FTS_REPORT_REG, buf, FTS_REPORT_LEN);
++}
++
++static irqreturn_t fts_irq(int irq, void *dev_id)
++{
++	struct fts_data *ts = dev_id;
++	u8 buf[FTS_REPORT_LEN];
++	u8 count;
++	int ret;
++
++	mutex_lock(&ts->lock);
++
++	ret = fts_read_report(ts, buf);
++	count = ret ? 0 : (buf[FTS_REPORT_COUNT] & 0x0f);
++
++	ts->irq_count++;
++	ts->last_count = count;
++	if (count > ts->max_count)
++		ts->max_count = count;
++	if (ret)
++		ts->irq_errs++;
++	if (!ret && count <= FTS_MAX_POINTS)
++		fts_report(ts, &buf[FTS_REPORT_POINTS], count);
++
++	mutex_unlock(&ts->lock);
++
++	return IRQ_HANDLED;
++}
++
++static int fts_dbg_show(struct seq_file *s, void *unused)
++{
++	struct fts_data *ts = s->private;
++	u8 power, monitor, fw, intcnt, flow, idh, idl;
++	u8 rpt[FTS_REPORT_LEN];
++	unsigned int reg;
++	int i;
++	int ret = 0;
++
++	mutex_lock(&ts->lock);
++	if (fts_read_report(ts, rpt) ||
++	    fts_read_locked(ts, FTS_REG_INT_CNT, &intcnt, 1) ||
++	    fts_read_locked(ts, FTS_REG_FLOW_WORK_CNT, &flow, 1) ||
++	    fts_read_locked(ts, FTS_REG_CHIP_ID, &idh, 1) ||
++	    fts_read_locked(ts, FTS_REG_CHIP_ID2, &idl, 1) ||
++	    fts_read_locked(ts, FTS_REG_POWER_MODE, &power, 1) ||
++	    fts_read_locked(ts, FTS_REG_MONITOR_MODE, &monitor, 1) ||
++	    fts_read_locked(ts, FTS_REG_FW_VER, &fw, 1))
++		ret = -EIO;
++	mutex_unlock(&ts->lock);
++
++	if (ret) {
++		seq_puts(s, "spi read failed\n");
++		return 0;
++	}
++
++	seq_printf(s, "chip id      : 0x%02x%02x\n", idh, idl);
++	seq_printf(s, "firmware     : 0x%02x\n", fw);
++	seq_printf(s, "power mode   : 0x%02x\n", power);
++	seq_printf(s, "monitor mode : 0x%02x\n", monitor);
++	seq_printf(s, "gesture byte : 0x%02x\n", rpt[0]);
++	seq_printf(s, "touch points : %u (raw 0x%02x)\n",
++		   rpt[FTS_REPORT_COUNT] & 0x0f, rpt[FTS_REPORT_COUNT]);
++	seq_printf(s, "int counter  : %u\n", intcnt);
++	seq_printf(s, "flow counter : %u\n", flow);
++	seq_printf(s, "irqs seen    : %u\n", ts->irq_count);
++	seq_printf(s, "last irq cnt : %u\n", ts->last_count);
++	seq_printf(s, "max irq cnt  : %u\n", ts->max_count);
++	seq_printf(s, "irq errors   : %u\n", ts->irq_errs);
++	seq_printf(s, "raw space    : %ux%u\n", ts->raw_x, ts->raw_y);
++
++	seq_puts(s, "report       :");
++	for (i = 0; i < 32 && i < FTS_REPORT_LEN; i++)
++		seq_printf(s, " %02x", rpt[i]);
++	seq_puts(s, "\n");
++
++	if (ts->burst_len) {
++		seq_printf(s, "burst %02x     :", ts->burst_reg);
++		for (i = 0; i < (int)ts->burst_len; i++)
++			seq_printf(s, " %02x", ts->burst[i]);
++		seq_puts(s, "\n");
++	}
++
++	seq_puts(s, "registers    :");
++	for (reg = 0; reg < 0x10; reg++) {
++		u8 rv = 0;
++
++		if (reg % 8 == 0)
++			seq_printf(s, "\n  %02x:", reg);
++		if (!fts_read_reg(ts, reg, &rv))
++			seq_printf(s, " %02x", rv);
++		else
++			seq_puts(s, " ??");
++	}
++	for (reg = 0x80; reg < 0xf0; reg++) {
++		u8 rv = 0;
++
++		if (reg % 0x10 == 0)
++			seq_printf(s, "\n  %02x:", reg);
++		if (!fts_read_reg(ts, reg, &rv))
++			seq_printf(s, " %02x", rv);
++		else
++			seq_puts(s, " ??");
++	}
++	seq_puts(s, "\n");
++
++	return 0;
++}
++
++static ssize_t fts_dbg_write(struct file *file, const char __user *ubuf,
++			     size_t len, loff_t *ppos)
++{
++	struct seq_file *s = file->private_data;
++	struct fts_data *ts = s->private;
++	unsigned int reg, val;
++	u8 data[16];
++	u8 v;
++	char buf[128];
++	char *p, *tok;
++	int n = 0;
++	int ret;
++
++	if (len == 0 || len >= sizeof(buf))
++		return -EINVAL;
++	if (copy_from_user(buf, ubuf, len))
++		return -EFAULT;
++	buf[len] = '\0';
++	strim(buf);
++
++	if (sysfs_streq(buf, "reset")) {
++		fts_reset(ts);
++		return len;
++	}
++
++	/*
++	 * Full power cycle: the state the bootloader leaves behind cannot always
++	 * be recovered by pulling reset alone.
++	 */
++	if (sysfs_streq(buf, "powercycle")) {
++		fts_power_off(ts);
++		msleep(100);
++		ret = fts_power_on(ts);
++		if (!ret) {
++			fts_reset(ts);
++			msleep(100);
++			ret = fts_read_id(ts);
++		}
++		dev_info(&ts->spi->dev, "power cycle %s (%d)\n",
++			 ret ? "failed" : "ok", ret);
++		return ret ? ret : len;
++	}
++
++	/* Replay what the vendor driver writes when it recovers a stalled part. */
++	if (sysfs_streq(buf, "recover")) {
++		static const u8 gamemode[6] = { 0x00, 0x03, 0x0a, 0x0a, 0x0a, 0x0a };
++
++		mutex_lock(&ts->lock);
++		fts_write_reg(ts, FTS_REG_DEVICE_MODE, 0x00);
++		fts_write_reg(ts, FTS_REG_MONITOR_MODE, 0x00);
++		fts_write_reg(ts, FTS_REG_POWER_MODE, 0x00);
++		fts_write_reg(ts, FTS_REG_CHARGER_MODE, 0x00);
++		fts_write_reg(ts, FTS_REG_GLOVE_MODE, 0x00);
++		fts_write_reg(ts, FTS_REG_GESTURE_EN, 0x00);
++		ret = fts_write_locked(ts, FTS_REG_GAMEMODE, gamemode,
++				       sizeof(gamemode));
++		mutex_unlock(&ts->lock);
++
++		dev_info(&ts->spi->dev, "recovery sequence %s (%d)\n",
++			 ret ? "failed" : "ok", ret);
++		return ret ? ret : len;
++	}
++
++	if (sscanf(buf, "burst %x %u", &reg, &val) == 2) {
++		if (reg > 0xff || val == 0 || val > sizeof(ts->burst))
++			return -EINVAL;
++
++		mutex_lock(&ts->lock);
++		ret = fts_read_locked(ts, reg, ts->burst, val);
++		mutex_unlock(&ts->lock);
++		if (ret)
++			return ret;
++
++		ts->burst_reg = reg;
++		ts->burst_len = val;
++		return len;
++	}
++
++	if (sscanf(buf, "scale %u %u", &reg, &val) == 2) {
++		if (reg < 1000 || val < 1000)
++			return -EINVAL;
++
++		ts->raw_x = reg;
++		ts->raw_y = val;
++		dev_info(&ts->spi->dev, "raw space set to %ux%u\n", reg, val);
++		return len;
++	}
++
++	if (!strncmp(buf, "wburst ", 7)) {
++		p = buf + 7;
++		tok = strsep(&p, " ");
++		if (!tok || kstrtouint(tok, 16, &reg) || reg > 0xff)
++			return -EINVAL;
++
++		while (p && (tok = strsep(&p, " "))) {
++			if (!*tok)
++				continue;
++			if (n == sizeof(data) || kstrtouint(tok, 16, &val) ||
++			    val > 0xff)
++				return -EINVAL;
++			data[n++] = val;
++		}
++		if (!n)
++			return -EINVAL;
++
++		mutex_lock(&ts->lock);
++		ret = fts_write_locked(ts, reg, data, n);
++		mutex_unlock(&ts->lock);
++
++		return ret ? ret : len;
++	}
++
++	if (sscanf(buf, "%x %x", &reg, &val) != 2 || reg > 0xff || val > 0xff)
++		return -EINVAL;
++
++	v = val;
++	mutex_lock(&ts->lock);
++	ret = fts_write_locked(ts, reg, &v, 1);
++	mutex_unlock(&ts->lock);
++
++	return ret ? ret : len;
++}
++
++static int fts_dbg_open(struct inode *inode, struct file *file)
++{
++	return single_open(file, fts_dbg_show, inode->i_private);
++}
++
++static const struct file_operations fts_dbg_fops = {
++	.owner = THIS_MODULE,
++	.open = fts_dbg_open,
++	.read = seq_read,
++	.write = fts_dbg_write,
++	.llseek = seq_lseek,
++	.release = single_release,
++};
++
++static int fts_parse_dt(struct fts_data *ts)
++{
++	struct device *dev = &ts->spi->dev;
++	u32 coords[4];
++	u32 max_x, max_y;
++	int ret;
++
++	ret = device_property_read_u32(dev, "touchscreen-size-x", &ts->size_x);
++	if (ret)
++		ts->size_x = 1080;
++	ret = device_property_read_u32(dev, "touchscreen-size-y", &ts->size_y);
++	if (ret)
++		ts->size_y = 2400;
++
++	/*
++	 * The vendor describes the coordinate space in "10x" units while the
++	 * controller reports 16x, i.e. raw = display-coords * 16 / 10.
++	 */
++	ret = device_property_read_u32_array(dev, "focaltech,display-coords",
++					     coords, ARRAY_SIZE(coords));
++	if (ret) {
++		/* Fall back to the controller's default 1080x2400 space. */
++		max_x = 8640;
++		max_y = 19200;
++	} else {
++		max_x = coords[2] - coords[0];
++		max_y = coords[3] - coords[1];
++	}
++
++	ts->raw_x = max_x * 16 / 10;
++	ts->raw_y = max_y * 16 / 10;
++	if (!ts->raw_x || !ts->raw_y)
++		return -EINVAL;
++
++	return 0;
++}
++
++static int fts_probe(struct spi_device *spi)
++{
++	struct device *dev = &spi->dev;
++	struct fts_data *ts;
++	int ret;
++
++	ts = devm_kzalloc(dev, sizeof(*ts), GFP_KERNEL);
++	if (!ts)
++		return -ENOMEM;
++
++	ts->spi = spi;
++	mutex_init(&ts->lock);
++	init_completion(&ts->xfer_done);
++	spi_set_drvdata(spi, ts);
++
++	ts->tx = devm_kzalloc(dev, FTS_BUF_LEN, GFP_KERNEL);
++	ts->rx = devm_kzalloc(dev, FTS_BUF_LEN, GFP_KERNEL);
++	if (!ts->tx || !ts->rx)
++		return -ENOMEM;
++
++	ret = fts_parse_dt(ts);
++	if (ret)
++		return ret;
++
++	ts->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
++	if (IS_ERR(ts->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ts->reset_gpio),
++				     "failed to get reset gpio\n");
++
++	ts->vdd = devm_regulator_get(dev, "vdd");
++	if (IS_ERR(ts->vdd))
++		return dev_err_probe(dev, PTR_ERR(ts->vdd),
++				     "failed to get vdd supply\n");
++
++	ts->vcc = devm_regulator_get_optional(dev, "vcc");
++	if (IS_ERR(ts->vcc)) {
++		if (PTR_ERR(ts->vcc) != -ENODEV)
++			return dev_err_probe(dev, PTR_ERR(ts->vcc),
++					     "failed to get vcc supply\n");
++		ts->vcc = NULL;
++	}
++
++	ts->input = devm_input_allocate_device(dev);
++	if (!ts->input)
++		return -ENOMEM;
++
++	ts->input->name = "FocalTech touchscreen";
++	ts->input->id.bustype = BUS_SPI;
++	ts->input->dev.parent = dev;
++
++	input_set_capability(ts->input, EV_KEY, BTN_TOUCH);
++	input_set_abs_params(ts->input, ABS_MT_POSITION_X, 0, ts->size_x - 1,
++			     0, 0);
++	input_set_abs_params(ts->input, ABS_MT_POSITION_Y, 0, ts->size_y - 1,
++			     0, 0);
++	input_set_abs_params(ts->input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
++	input_set_abs_params(ts->input, ABS_MT_TOOL_TYPE, 0, MT_TOOL_MAX, 0, 0);
++
++	ret = input_mt_init_slots(ts->input, FTS_MAX_ID, INPUT_MT_DIRECT);
++	if (ret)
++		return ret;
++
++	ret = input_register_device(ts->input);
++	if (ret)
++		return ret;
++
++	ret = fts_power_on(ts);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to power on\n");
++
++	ret = fts_start(ts);
++	if (ret) {
++		dev_err(dev, "no responding FocalTech controller\n");
++		goto err_power;
++	}
++
++	ret = devm_request_threaded_irq(dev, spi->irq, NULL, fts_irq,
++					IRQF_ONESHOT, dev_name(dev), ts);
++	if (ret) {
++		dev_err(dev, "failed to request irq %d: %d\n", spi->irq, ret);
++		goto err_power;
++	}
++	ts->irq = spi->irq;
++
++	ts->debugfs = debugfs_create_file("focaltech_fts", 0644, NULL, ts,
++					  &fts_dbg_fops);
++
++	return 0;
++
++err_power:
++	fts_power_off(ts);
++	return ret;
++}
++
++static int fts_suspend(struct device *dev)
++{
++	struct fts_data *ts = spi_get_drvdata(to_spi_device(dev));
++
++	if (!ts->disabled) {
++		disable_irq(ts->irq);
++		fts_power_off(ts);
++		ts->disabled = true;
++	}
++
++	return 0;
++}
++
++static int fts_resume(struct device *dev)
++{
++	struct fts_data *ts = spi_get_drvdata(to_spi_device(dev));
++	int ret;
++
++	if (ts->disabled) {
++		ret = fts_power_on(ts);
++		if (ret)
++			return ret;
++		fts_reset(ts);
++		enable_irq(ts->irq);
++		ts->disabled = false;
++	}
++
++	return 0;
++}
++
++static DEFINE_SIMPLE_DEV_PM_OPS(fts_pm_ops, fts_suspend, fts_resume);
++
++static const struct spi_device_id fts_spi_ids[] = {
++	{ "fts", 0 },
++	{}
++};
++MODULE_DEVICE_TABLE(spi, fts_spi_ids);
++
++static const struct of_device_id fts_of_match[] = {
++	{ .compatible = "focaltech,fts" },
++	{}
++};
++MODULE_DEVICE_TABLE(of, fts_of_match);
++
++static struct spi_driver fts_driver = {
++	.driver = {
++		.name = "focaltech_fts",
++		.of_match_table = fts_of_match,
++		.pm = &fts_pm_ops,
++	},
++	.id_table = fts_spi_ids,
++	.probe = fts_probe,
++};
++
++module_spi_driver(fts_driver);
++
++MODULE_AUTHOR("haydn mainline bring-up");
++MODULE_DESCRIPTION("FocalTech FT5x06-family touchscreen (SPI)");
++MODULE_LICENSE("GPL");
