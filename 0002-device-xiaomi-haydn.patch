@@ -1,4 +1,4 @@
-From e8135bcaf07c46a8c7a9c32abbc2e67aef70a313 Mon Sep 17 00:00:00 2001
+From 54b45a513bd684f14707516c17a0bd8f7d3e9506 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 Date: Sun, 29 Nov 2026 22:19:28 +0100
 Subject: [PATCH 2/2] device-xiaomi-haydn: new device (Xiaomi Mi 11i)

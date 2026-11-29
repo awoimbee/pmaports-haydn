@@ -1,4 +1,4 @@
-From 35d44c6a9e3b590baa9176fe77dea31f54b56b06 Mon Sep 17 00:00:00 2001
+From 345b19c5957a5f51e8899499a7fef0129c9d3b61 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 Date: Sun, 29 Nov 2026 22:19:27 +0100
 Subject: [PATCH 1/2] linux-postmarketos-qcom-sm8350: unarchive and update to
@@ -42,12 +42,12 @@ used as-is).
  ...n-optional-vendor-WLAN-rail-voltages.patch |  117 +
  ...-support-WCN6851-class-WCN6855-hw1.x.patch |   69 +
  ...rl-qcom-add-SM8350-LPASS-LPI-variant.patch |  111 +
- ...-input-add-PM8350B-HV-haptics-driver.patch |  489 ++
+ ...-input-add-PM8350B-HV-haptics-driver.patch |  490 ++
  ...012-nfc-nxp-nci-cold-mode-hard-fault.patch |   40 +
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |  119 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4270 ++++++++++-------
  .../sm8350-xiaomi-haydn.dts                   | 1787 +++++++
- 16 files changed, 7154 insertions(+), 1876 deletions(-)
+ 16 files changed, 7155 insertions(+), 1876 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
@@ -2458,29 +2458,29 @@ index 000000000..242edfe0d
 + };
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch b/device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch
 new file mode 100644
-index 000000000..c5ac73b3a
+index 000000000..5d2203849
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch
-@@ -0,0 +1,489 @@
-+From 39510afdbb40bb259168efeebc10c2659cc2b6e4 Mon Sep 17 00:00:00 2001
+@@ -0,0 +1,490 @@
++From bf70d6418d331562e105f654eff6c76440915c0b Mon Sep 17 00:00:00 2001
 +From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 +Date: Sun, 29 Nov 2026 23:40:42 +0100
 +Subject: [PATCH 1/2] Input: add a PM8350B HV haptics driver
 +
 +---
-+ drivers/input/misc/Kconfig           |   8 +
++ drivers/input/misc/Kconfig           |  11 +
 + drivers/input/misc/Makefile          |   1 +
-+ drivers/input/misc/pm8350b-haptics.c | 440 +++++++++++++++++++++++++++
-+ 3 files changed, 449 insertions(+)
++ drivers/input/misc/pm8350b-haptics.c | 438 +++++++++++++++++++++++++++
++ 3 files changed, 450 insertions(+)
 + create mode 100644 drivers/input/misc/pm8350b-haptics.c
 +
 +diff --git a/drivers/input/misc/Kconfig b/drivers/input/misc/Kconfig
-+index d392e4563..0302b50be 100644
++index d392e4563..dd38760dd 100644
 +--- a/drivers/input/misc/Kconfig
 ++++ b/drivers/input/misc/Kconfig
-+@@ -233,6 +233,14 @@ config INPUT_PM8XXX_VIBRATOR
-+ 	  on Qualcomm PM8xxx chip. This driver supports ff-memless interface
-+ 	  from input framework.
++@@ -236,6 +236,17 @@ config INPUT_PM8XXX_VIBRATOR
++ 	  To compile this driver as module, choose M here: the
++ 	  module will be called pm8xxx-vibrator.
 + 
 ++config INPUT_PM8350B_HAPTICS
 ++	tristate "Qualcomm PM8350B HV haptics support"
@@ -2490,9 +2490,12 @@ index 000000000..c5ac73b3a
 ++	  found in the Qualcomm PM8350B PMIC.  It is exposed as an input
 ++	  force-feedback device and drives the LRA in direct-play mode.
 ++
-+ 	  To compile this driver as module, choose M here: the
-+ 	  module will be called pm8xxx-vibrator.
-+ 
+++	  To compile this driver as a module, choose M here: the module
+++	  will be called pm8350b-haptics.
+++
++ config INPUT_PMIC8XXX_PWRKEY
++ 	tristate "PMIC8XXX power key support"
++ 	depends on MFD_PM8XXX
 +diff --git a/drivers/input/misc/Makefile b/drivers/input/misc/Makefile
 +index e8fd88d62..53a81eb76 100644
 +--- a/drivers/input/misc/Makefile
@@ -2507,10 +2510,10 @@ index 000000000..c5ac73b3a
 + obj-$(CONFIG_INPUT_PWM_BEEPER)		+= pwm-beeper.o
 +diff --git a/drivers/input/misc/pm8350b-haptics.c b/drivers/input/misc/pm8350b-haptics.c
 +new file mode 100644
-+index 000000000..c2355ed5b
++index 000000000..d6f8418ea
 +--- /dev/null
 ++++ b/drivers/input/misc/pm8350b-haptics.c
-+@@ -0,0 +1,440 @@
++@@ -0,0 +1,438 @@
 ++// SPDX-License-Identifier: GPL-2.0-only
 ++/*
 ++ * Qualcomm PM8350B HV haptics (HAP520) force-feedback driver.
@@ -2817,7 +2820,7 @@ index 000000000..c5ac73b3a
 ++	struct pm8350b_haptics *h;
 ++	struct device_node *np = pdev->dev.of_node;
 ++	struct device *dev = &pdev->dev;
-++	u32 val, tmp;
+++	u32 tmp;
 ++	int ret;
 ++
 ++	h = devm_kzalloc(dev, sizeof(*h), GFP_KERNEL);
@@ -2865,8 +2868,6 @@ index 000000000..c5ac73b3a
 ++		return ret;
 ++
 ++	tmp = h->lra_period_us / TLRA_STEP_US;
-++	val = ((tmp >> 8) & TLRA_OL_MSB_MASK) << 8 | (tmp & 0xff);
-++	/* The two registers are adjacent; write them as big endian bytes. */
 ++	ret = hap_write(h, h->cfg_base, HAP_CFG_TLRA_OL_HIGH_REG,
 ++			(tmp >> 8) & TLRA_OL_MSB_MASK);
 ++	if (ret)
@@ -2953,11 +2954,11 @@ index 000000000..c5ac73b3a
 ++MODULE_LICENSE("GPL");
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch b/device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch
 new file mode 100644
-index 000000000..5730ed9cb
+index 000000000..95fe17eb6
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch
 @@ -0,0 +1,40 @@
-+From d39558c4eb7a85676e0fca572475ab1831b8e4a7 Mon Sep 17 00:00:00 2001
++From 5131d112861475bf7be67bd1a1e151bf7bdf7385 Mon Sep 17 00:00:00 2001
 +From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 +Date: Mon, 30 Nov 2026 00:07:18 +0100
 +Subject: [PATCH 2/2] nfc: nxp-nci: do not latch a hard fault from cold-mode
@@ -2999,7 +3000,7 @@ index 000000000..5730ed9cb
 + 	}
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
 new file mode 100644
-index 000000000..1189fa285
+index 000000000..61b1e1c5e
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
 @@ -0,0 +1,119 @@
@@ -3119,8 +3120,8 @@ index 000000000..1189fa285
 +f283b979ec460efdbbb4e8fa49422c7199b533c5423faaba3a8faf4200f83506adbb46843f4aab9bf30e4e88c4b3214e5c3e62aa537026730d9c9c6c1d0a86db  0008-pwrseq-qcom-wcn-optional-vendor-WLAN-rail-voltages.patch
 +6298aae9711ab9a42789d38cf36a068444f72c23a48929f02883aaf17d4e1f9025f34532c27465a2a59906650517656df76577bc829169287447050f7270d938  0009-ath11k-support-WCN6851-class-WCN6855-hw1.x.patch
 +a67630c411796ced90a6009ccdcdbd774d2acf7dbb0801019ded10e478043e91c71d34b64143a5b340b385590eb53109808ad878c8edc35434e96c50ecf66777  0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
-+11ba6944a993f833789966e0160e0729946725c2168fc21a147b2ea28720965e78448fac96bc668f663ca3058a95ce9874baf8f25696dbb1acdd27c4a0a22a3e  0011-input-add-PM8350B-HV-haptics-driver.patch
-+b9a1b10ac0d18a0b69b948467486ddeaaa1f0face3e27b468820fb29892c62bd22ed1e425a30929c57634b6199188b998f8badc37f7c53e0f3bd8590dc7c8f25  0012-nfc-nxp-nci-cold-mode-hard-fault.patch
++42caf5deb0f209bc398bb1c46890c9eebd123f3714786d377969c66a9edbf88bf593b1930b158bb37005cc7871068904faeccd2aba1044b8e48fa9f7f04658fc  0011-input-add-PM8350B-HV-haptics-driver.patch
++313b40075c1c72bcef75d9800b842cbac2054db387a2c34a953a685ef5d23b619584eb7a6809a946da095bfb9c919bcdeb105444d3bf51b794e00dacee862bd0  0012-nfc-nxp-nci-cold-mode-hard-fault.patch
 +"
 diff --git a/device/archived/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 b/device/testing/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64
 similarity index 74%
