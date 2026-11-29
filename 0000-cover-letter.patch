@@ -1,0 +1,49 @@
+From 57b3e5f81afaabd1d0b24255c5219032478607f9 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 20:31:55 +0100
+Subject: [PATCH 0/2] *** SUBJECT HERE ***
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+*** BLURB HERE ***
+
+Arthur Woimbée (2):
+  linux-postmarketos-qcom-sm8350: unarchive and update to 7.2.0
+  device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+
+ .../linux-postmarketos-qcom-sm8350/APKBUILD   |   72 -
+ device/testing/device-xiaomi-haydn/APKBUILD   |   31 +
+ device/testing/device-xiaomi-haydn/deviceinfo |   35 +
+ ...ltech-fts-add-SPI-touchscreen-driver.patch | 1064 +++++
+ ...m-panel-add-Samsung-EA8079-DSC-panel.patch |  438 ++
+ ...oc-qcom-add-SM8350-audio-compatibles.patch |   70 +
+ ...i_qca-retry-when-pwrseq-is-not-ready.patch |   26 +
+ ...-longer-for-the-SoundWire-TX-slave-a.patch |   24 +
+ ...6v5_pas-retry-auth-after-PAS-shutdow.patch |   35 +
+ ...se-PARF-ELBI-state-and-allow-retrain.patch |  170 +
+ ...n-optional-vendor-WLAN-rail-voltages.patch |   89 +
+ ...-support-WCN6851-class-WCN6855-hw1.x.patch |   39 +
+ .../linux-postmarketos-qcom-sm8350/APKBUILD   |  111 +
+ .../config-postmarketos-qcom-sm8350.aarch64   | 4088 ++++++++++-------
+ .../sm8350-xiaomi-haydn.dts                   | 1545 +++++++
+ 15 files changed, 5989 insertions(+), 1848 deletions(-)
+ delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
+ create mode 100644 device/testing/device-xiaomi-haydn/APKBUILD
+ create mode 100644 device/testing/device-xiaomi-haydn/deviceinfo
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0003-soc-qcom-add-SM8350-audio-compatibles.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0004-bluetooth-hci_qca-retry-when-pwrseq-is-not-ready.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0005-ASoC-wcd938x-wait-longer-for-the-SoundWire-TX-slave-a.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0006-remoteproc-qcom_q6v5_pas-retry-auth-after-PAS-shutdow.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0007-PCIe-qcom-expose-PARF-ELBI-state-and-allow-retrain.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0008-pwrseq-qcom-wcn-optional-vendor-WLAN-rail-voltages.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0009-ath11k-support-WCN6851-class-WCN6855-hw1.x.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
+ rename device/{archived => testing}/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 (75%)
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
+
+-- 
+2.56.0
+
