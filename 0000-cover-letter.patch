@@ -1,33 +1,47 @@
-From 277d876c1c3d4d96535fc93ed5342db0dd682db4 Mon Sep 17 00:00:00 2001
+From 06e06fc6fa20237588fb63cc36f065c7f02abcb0 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Sun, 29 Nov 2026 20:53:14 +0100
-Subject: [PATCH 0/2] *** SUBJECT HERE ***
+Date: Sun, 29 Nov 2026 22:19:34 +0100
+Subject: [PATCH 0/2] Xiaomi Mi 11i (haydn): new device, kernel 7.3.0
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-*** BLURB HERE ***
+New device package for the Xiaomi Mi 11i (haydn, SM8350) and the kernel
+package it needs.
+
+device-xiaomi-haydn is a standard mainline port: display (EA8079, 120 Hz, DSC),
+FocalTech FT5652 touch, Wi-Fi (WCN6851/ath11k on PCIe0), Bluetooth, WCD938x +
+2x CS35L41 audio, USB-C, battery/charging (ADSP battmgr), SLPI, IPA, thermal,
+GPU (freedreno/a660) and the camera flash LED work; it boots to phosh.
+The modem fails TrustZone PAS authentication, cameras need upstream CAMSS
+work, NFC needs userspace and haptics has no driver yet.
+
+linux-postmarketos-qcom-sm8350 was archived by the "archive unmaintained
+packages" sweep (empty maintainer field), not for anything SM8350-specific.
+It is adopted back, moved from the abandoned 6.7 fork to the postmarketOS
+SM8250 fork's 7.3.0 branch (pinned by commit, the branch has no tag yet) and
+carries nine device patches on top.
 
 Arthur Woimbée (2):
-  linux-postmarketos-qcom-sm8350: unarchive and update to 7.2.0
+  linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
   device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |   72 -
  device/testing/device-xiaomi-haydn/APKBUILD   |   31 +
  device/testing/device-xiaomi-haydn/deviceinfo |   35 +
- ...ltech-fts-add-SPI-touchscreen-driver.patch | 1064 +++++
+ ...ltech-fts-add-SPI-touchscreen-driver.patch | 1064 ++++
  ...m-panel-add-Samsung-EA8079-DSC-panel.patch |  438 ++
- ...oc-qcom-add-SM8350-audio-compatibles.patch |   70 +
- ...i_qca-retry-when-pwrseq-is-not-ready.patch |   26 +
- ...-longer-for-the-SoundWire-TX-slave-a.patch |   24 +
- ...6v5_pas-retry-auth-after-PAS-shutdow.patch |   35 +
- ...se-PARF-ELBI-state-and-allow-retrain.patch |  170 +
- ...n-optional-vendor-WLAN-rail-voltages.patch |   89 +
- ...-support-WCN6851-class-WCN6855-hw1.x.patch |   39 +
- .../linux-postmarketos-qcom-sm8350/APKBUILD   |  111 +
- .../config-postmarketos-qcom-sm8350.aarch64   | 4088 ++++++++++-------
- .../sm8350-xiaomi-haydn.dts                   | 1550 +++++++
- 15 files changed, 5994 insertions(+), 1848 deletions(-)
+ ...oc-qcom-add-SM8350-audio-compatibles.patch |  107 +
+ ...i_qca-retry-when-pwrseq-is-not-ready.patch |   49 +
+ ...-longer-for-the-SoundWire-TX-slave-a.patch |   46 +
+ ...6v5_pas-retry-auth-after-PAS-shutdow.patch |   58 +
+ ...se-PARF-ELBI-state-and-allow-retrain.patch |  194 +
+ ...n-optional-vendor-WLAN-rail-voltages.patch |  117 +
+ ...-support-WCN6851-class-WCN6855-hw1.x.patch |   69 +
+ .../linux-postmarketos-qcom-sm8350/APKBUILD   |  113 +
+ .../config-postmarketos-qcom-sm8350.aarch64   | 4267 ++++++++++-------
+ .../sm8350-xiaomi-haydn.dts                   | 1542 ++++++
+ 15 files changed, 6327 insertions(+), 1875 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/device-xiaomi-haydn/APKBUILD
  create mode 100644 device/testing/device-xiaomi-haydn/deviceinfo
@@ -41,7 +55,7 @@ Arthur Woimbée (2):
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0008-pwrseq-qcom-wcn-optional-vendor-WLAN-rail-voltages.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0009-ath11k-support-WCN6851-class-WCN6855-hw1.x.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
- rename device/{archived => testing}/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 (75%)
+ rename device/{archived => testing}/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 (74%)
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
 
 -- 

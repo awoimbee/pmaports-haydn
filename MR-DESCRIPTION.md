@@ -3,8 +3,8 @@
 Branch: `xiaomi-haydn-testing` (2 signed commits on top of `main` @ `a11a5c1`)
 
 ```
-215646c device-xiaomi-haydn: new device (Xiaomi Mi 11i)
-e7331c7 linux-postmarketos-qcom-sm8350: unarchive and update to 7.2.0
+d14943a8 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
+06e06fc6 device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 ```
 
 Target category: **testing** (`device/testing/device-xiaomi-haydn`).
@@ -29,9 +29,14 @@ Adopting it back is the intended undo of that sweep, and it is a hard
 requirement here: `device-xiaomi-haydn` depends on it, so the device cannot
 build without it. It also gets retargeted from the abandoned
 `gitlab.com/sm8350-mainline` 6.7 fork to the maintained postMarketOS SM8250
-fork at 7.2.0. Shared `linux-postmarketos-qcom-<soc>` packages are the normal
-shape for mainline Qualcomm devices (`qcom-sm8250` has 2 consumers, `qcom-sc7280`
-has 4), so this is not a device-specific kernel being smuggled in.
+fork, on its `7.3.0` branch. Shared `linux-postmarketos-qcom-<soc>` packages
+are the normal shape for mainline Qualcomm devices (`qcom-sm8250` has 2
+consumers, `qcom-sc7280` has 4), so this is not a device-specific kernel being
+smuggled in.
+
+The fork has no `sm8250-7.3.0` tag yet (only `sm8250-7.2.0`), so the source
+pins the branch head as a commit and `builddir` follows the archive's
+`linux-$_commit` directory — the same pattern `linux-postmarketos-gs101` uses.
 
 ## MR title
 
@@ -49,15 +54,19 @@ Xiaomi Mi 11i (`haydn`), SM8350, 1080x2400 120 Hz, mainline kernel.
 ### What works
 
 - display (EA8079, 120 Hz, DSC) and focaltech touchscreen
-- **Wi-Fi**: WCN6851 on PCIe0 through ath11k; scans 2.4 and 5 GHz
+- **Wi-Fi**: WCN6851 on PCIe0 through ath11k; scans 2.4 and 5 GHz and
+  associates (5 GHz, ch 64, verified)
 - Bluetooth (WCN6851 over UART18), LE + BR/EDR + WBS
 - audio: WCD938x + 2x CS35L41 over SoundWire/LPASS, headset jack
 - USB-C (role switch, FSA4480), battery and charging via ADSP battmgr
+- camera flash LED (PM8350C controller: torch, strobe, no fault reported)
 - thermal (34 zones), sensors remoteproc (SLPI), GPU (freedreno/a660)
 - boots to phosh with USB networking
 
 ### Known issues
 
+- **cameras**: mainline has no `camcc-sm8350`, no CAMSS tables for SM8350 and
+  no drivers for the sensors; this is upstream work, not a device-tree job.
 - **modem**: `qcom_scm_pas_auth_and_reset()` returns -EINVAL for the MPSS.
   Carveout, PAS id, split image and metadata were verified against the
   vendor partition; this looks like a TrustZone attestation problem and
@@ -94,13 +103,19 @@ board-name keys ath11k looks up for this device.
 
 ### Kernel notes
 
-The package tracks the postmarketOS SM8250 fork at 7.2.0. The nine patches
-are device bring-up fixes; three of them are candidates for upstream:
+The package tracks the postmarketOS SM8250 fork's `7.3.0` branch, pinned by
+commit. The nine patches are device bring-up fixes; three of them are candidates
+for upstream:
 
 - `hci_qca`: propagate `-EPROBE_DEFER` from `devm_pwrseq_get()`
 - `ath11k`: accept the WCN6851-class parts (`TCSR_SOC_HW_VERSION` 0x0110)
   and keep `num_vdevs = 3` for their original firmware
 - `pwrseq-qcom-wcn`: optional runtime WLAN rail voltages
+
+The patches were rebased from `sm8250-7.2.0` to 7.3.0, which needed two changes
+in the remoteproc patch (7.3.0 moved PAS behind the generic `qcom_pas` layer and
+dropped the `mem_region` argument of `qcom_mdt_pas_load()`), and the kernel
+config was regenerated with `make olddefconfig` for 7.3.0.
 ```
 
 ## Checklist before pushing
@@ -109,8 +124,10 @@ are device bring-up fixes; three of them are candidates for upstream:
 - [x] `maintainer` set, `pkgrel=0` for both new packages
 - [x] `pmbootstrap checksum` run for both packages
 - [x] deviceinfo validates against `deviceinfo_schema.toml` (27 vars, 0 unknown)
-- [x] `pmbootstrap build --force linux-postmarketos-qcom-sm8350` → 7.2.0-r0
+- [x] `pmbootstrap build --force linux-postmarketos-qcom-sm8350` → 7.3.0-r0
 - [x] `pmbootstrap build --force device-xiaomi-haydn` → 1-r0
+- [x] kernel flashed and verified on the device (display, touch, audio, Wi-Fi,
+      battery, BT, adsp/slpi, IPA, NFC, flash LED)
 - [x] commits signed (`git log --format='%G?'` → `G`)
 - [x] pushed: `awoimbee/pmaports`, branch `xiaomi-haydn-testing`
 - [ ] `pmbootstrap install` end-to-end (rootfs + boot.img + vendor_boot.img)
