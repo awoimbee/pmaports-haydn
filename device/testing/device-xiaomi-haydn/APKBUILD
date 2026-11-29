@@ -1,0 +1,35 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
+pkgname=device-xiaomi-haydn
+pkgdesc="Xiaomi Mi 11i"
+pkgver=1
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	alsa-ucm-conf-xiaomi-haydn
+	android-tools-mkbootimg
+	linux-postmarketos-qcom-sm8350
+	neard
+	postmarketos-base
+	soc-qcom
+	soc-qcom-qbootctl
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums="
+00a8297aa61467530756a2a8ec56654d9e0a34bbd4874327ea3e3495b88012298efbff9322c832acfac09240e883312f4ff6fc73340cc54b9b28e8d1384cbb3b  deviceinfo
+"
