@@ -4,7 +4,7 @@ Branch: `xiaomi-haydn-testing` (2 signed commits on top of `main` @ `a11a5c1`)
 
 ```
 d14943a8 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
-06e06fc6 device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+7bef5013 device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 ```
 
 Target category: **testing** (`device/testing/device-xiaomi-haydn`).
@@ -85,6 +85,13 @@ calls `mkbootimg --vendor_boot … --dtb … --vendor_ramdisk … --vendor_cmdli
 the latter to `deviceinfo_flash_fastboot_partition_vendor_boot` (default
 `vendor_boot`). The `deviceinfo_bootimg_custom_args` offsets are accepted by
 `mkbootimg` for header v3 (only `--second` is rejected for v3+).
+
+Because of that the device depends on `android-tools` rather than on the
+`mkbootimg` virtual: for header v3/v4 `boot-deploy` invokes the modern
+`mkbootimg` binary, and the `mkbootimg` virtual can resolve to
+`mkbootimg-osm0sis`, which installs `mkbootimg-osm0sis` (no `mkbootimg`
+command) and cannot build header v3 images. `device-google-oriole` (header v4)
+takes the same dependency.
 
 ### Firmware
 

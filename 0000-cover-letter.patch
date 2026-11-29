@@ -1,6 +1,6 @@
-From 06e06fc6fa20237588fb63cc36f065c7f02abcb0 Mon Sep 17 00:00:00 2001
+From 7bef501333b0f6df170e39797b62a47027066279 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Sun, 29 Nov 2026 22:19:34 +0100
+Date: Sun, 29 Nov 2026 22:40:39 +0100
 Subject: [PATCH 0/2] Xiaomi Mi 11i (haydn): new device, kernel 7.3.0
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

@@ -1,4 +1,4 @@
-From 06e06fc6fa20237588fb63cc36f065c7f02abcb0 Mon Sep 17 00:00:00 2001
+From 7bef501333b0f6df170e39797b62a47027066279 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 Date: Sun, 29 Nov 2026 22:19:28 +0100
 Subject: [PATCH 2/2] device-xiaomi-haydn: new device (Xiaomi Mi 11i)
@@ -24,7 +24,7 @@ no appended DTB.
 
 diff --git a/device/testing/device-xiaomi-haydn/APKBUILD b/device/testing/device-xiaomi-haydn/APKBUILD
 new file mode 100644
-index 000000000..daf6be33b
+index 000000000..17f48ed64
 --- /dev/null
 +++ b/device/testing/device-xiaomi-haydn/APKBUILD
 @@ -0,0 +1,31 @@
@@ -40,7 +40,7 @@ index 000000000..daf6be33b
 +options="!check !archcheck"
 +depends="
 +	linux-postmarketos-qcom-sm8350
-+	mkbootimg
++	android-tools
 +	postmarketos-base
 +	soc-qcom
 +"
