@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Sun, 29 Nov 2026 21:45:09 +0100
+Subject: [PATCH] Bluetooth: hci_qca: wait for the PMU power sequencer when it
+ supplies BT
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+When the UART probes before the WCN PMU, devm_pwrseq_get() returns
+-EPROBE_DEFER and the driver falls back to the legacy power-up path.  On
+device trees where the BT supplies come from the PMU regulators and
+there is no enable GPIO, that path cannot power the module and Bluetooth
+stays off.
+
+pwrseq_get() also returns -EPROBE_DEFER when no sequencer matches at all,
+which is the normal case on boards using the legacy bindings, so only
+propagate it when vddaon-supply points at a WCN PMU regulator.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ drivers/bluetooth/hci_qca.c | 36 ++++++++++++++++++++++++++++++++++--
+ 1 file changed, 34 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/bluetooth/hci_qca.c b/drivers/bluetooth/hci_qca.c
+index 7089e9b639b2..45954b8e54df 100644
+--- a/drivers/bluetooth/hci_qca.c
++++ b/drivers/bluetooth/hci_qca.c
+@@ -2395,6 +2395,28 @@ static int qca_init_regulators(struct qca_power *qca,
+ 	return 0;
+ }
+ 
++static const struct of_device_id qca_pmu_of_match[] = {
++	{ .compatible = "qcom,qca6390-pmu" },
++	{ .compatible = "qcom,wcn6750-pmu" },
++	{ .compatible = "qcom,wcn6855-pmu" },
++	{ .compatible = "qcom,wcn7850-pmu" },
++	{ }
++};
++
++/*
++ * Whether the BT node is fed by the PMU of a Qualcomm WCN power sequencer
++ * (vddaon-supply pointing at one of the PMU's regulators).  If it is, a
++ * missing power sequencer just means that it has not probed yet.
++ */
++static bool qca_is_powered_by_pmu(struct device *dev)
++{
++	struct device_node *reg __free(device_node) =
++		of_parse_phandle(dev->of_node, "vddaon-supply", 0);
++
++	return reg && reg->parent && reg->parent->parent &&
++	       of_match_node(qca_pmu_of_match, reg->parent->parent);
++}
++
+ static int qca_serdev_probe(struct serdev_device *serdev)
+ {
+ 	struct qca_serdev *qcadev;
+@@ -2469,11 +2491,21 @@ static int qca_serdev_probe(struct serdev_device *serdev)
+ 			 * meaning it is not defined in the DTS and is not controlled
+ 			 * through the power sequence. In such cases, fall through
+ 			 * to follow the legacy flow.
++			 *
++			 * pwrseq_get() also returns -EPROBE_DEFER when no sequencer
++			 * matches at all, so only wait for it when the supplies
++			 * really come from a PMU: the legacy flow cannot power the
++			 * module in that case.
+ 			 */
+-			if (IS_ERR(qcadev->bt_power->pwrseq))
++			if (IS_ERR(qcadev->bt_power->pwrseq)) {
++				if (PTR_ERR(qcadev->bt_power->pwrseq) == -EPROBE_DEFER &&
++				    qca_is_powered_by_pmu(&serdev->dev))
++					return -EPROBE_DEFER;
++
+ 				qcadev->bt_power->pwrseq = NULL;
+-			else
++			} else {
+ 				break;
++			}
+ 		}
+ 
+ 		qcadev->bt_power->dev = &serdev->dev;

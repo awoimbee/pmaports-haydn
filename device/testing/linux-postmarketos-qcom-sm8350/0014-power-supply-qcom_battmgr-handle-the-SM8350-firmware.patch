@@ -1,0 +1,94 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Mon, 30 Nov 2026 18:21:32 +0000
+Subject: [PATCH] power: supply: qcom_battmgr: handle the SM8350 firmware
+ replies
+
+The SM8350 battery manager firmware of the Xiaomi Mi 11i (haydn):
+
+ - answers the BATT_MODEL_NAME request with a plain intval (usually with
+   result -ENODATA) instead of the string structure,
+ - returns a structure larger than the intval for the BATT_TTF_AVG and
+   BATT_TTE_AVG requests, with the value at the start.
+
+Both were rejected as invalid payloads.  Accept them, and complete the
+request on every error path: returning early left the requester waiting
+for the full timeout.
+---
+ drivers/power/supply/qcom_battmgr.c | 32 +++++++++++++++++++++++------
+ 1 file changed, 26 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+index 7716eb9e1aff..28a6a2eda2da 100644
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -1376,27 +1376,47 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
+ 	if (payload_len < sizeof(__le32)) {
+ 		dev_warn(battmgr->dev, "invalid payload length for %#x: %zd\n",
+ 			 opcode, len);
+-		return;
++		battmgr->error = -ENODATA;
++		goto out_complete;
+ 	}
+ 
+ 	switch (opcode) {
+ 	case BATTMGR_BAT_PROPERTY_GET:
+ 		property = le32_to_cpu(resp->intval.property);
+ 		if (property == BATT_MODEL_NAME) {
++			/*
++			 * Some firmware answers the model name request with a
++			 * plain intval (usually result = -ENODATA) instead of
++			 * the string structure.
++			 */
++			if (payload_len == sizeof(resp->intval)) {
++				battmgr->error =
++					le32_to_cpu(resp->intval.result);
++				goto out_complete;
++			}
+ 			if (payload_len != sizeof(resp->strval)) {
+ 				dev_warn(battmgr->dev,
+ 					 "invalid payload length for BATT_MODEL_NAME request: %zd\n",
+ 					 payload_len);
+ 				battmgr->error = -ENODATA;
+-				return;
++				goto out_complete;
+ 			}
+ 		} else {
+-			if (payload_len != sizeof(resp->intval)) {
++			/*
++			 * Some firmware returns a larger structure for the
++			 * TTF/TTE requests; the value is still at the start of
++			 * the intval.
++			 */
++			bool time_avg = property == BATT_TTF_AVG ||
++					property == BATT_TTE_AVG;
++
++			if (payload_len != sizeof(resp->intval) &&
++			    !(time_avg && payload_len > sizeof(resp->intval))) {
+ 				dev_warn(battmgr->dev,
+ 					 "invalid payload length for %#x request: %zd\n",
+ 					 property, payload_len);
+ 				battmgr->error = -ENODATA;
+-				return;
++				goto out_complete;
+ 			}
+ 
+ 			battmgr->error = le32_to_cpu(resp->intval.result);
+@@ -1487,7 +1507,7 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
+ 				 "invalid payload length for %#x request: %zd\n",
+ 				 property, payload_len);
+ 			battmgr->error = -ENODATA;
+-			return;
++			goto out_complete;
+ 		}
+ 
+ 		battmgr->error = le32_to_cpu(resp->intval.result);
+@@ -1528,7 +1548,7 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
+ 				 "invalid payload length for %#x request: %zd\n",
+ 				 property, payload_len);
+ 			battmgr->error = -ENODATA;
+-			return;
++			goto out_complete;
+ 		}
+ 
+ 		battmgr->error = le32_to_cpu(resp->intval.result);

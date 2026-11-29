@@ -1,0 +1,87 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Mon, 30 Nov 2026 18:17:31 +0000
+Subject: [PATCH] ASoC: qcom: add SM8350 LPASS macro and sound card compatibles
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+SM8350 uses the same LPASS RX/TX/WSA/VA macro blocks as SM8250 and works
+with the SM8250 machine driver, so match the SM8350 compatibles with the
+SM8250 data.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ sound/soc/codecs/lpass-rx-macro.c  | 3 +++
+ sound/soc/codecs/lpass-tx-macro.c  | 3 +++
+ sound/soc/codecs/lpass-va-macro.c  | 1 +
+ sound/soc/codecs/lpass-wsa-macro.c | 3 +++
+ sound/soc/qcom/sm8250.c            | 1 +
+ 5 files changed, 11 insertions(+)
+
+diff --git a/sound/soc/codecs/lpass-rx-macro.c b/sound/soc/codecs/lpass-rx-macro.c
+index 282a6aaa9986..af05248c02a7 100644
+--- a/sound/soc/codecs/lpass-rx-macro.c
++++ b/sound/soc/codecs/lpass-rx-macro.c
+@@ -3941,6 +3941,9 @@ static const struct of_device_id rx_macro_dt_match[] = {
+ 	}, {
+ 		.compatible = "qcom,sm8250-lpass-rx-macro",
+ 		.data = (void *)LPASS_MACRO_FLAG_HAS_NPL_CLOCK,
++	}, {
++		.compatible = "qcom,sm8350-lpass-rx-macro",
++		.data = (void *)LPASS_MACRO_FLAG_HAS_NPL_CLOCK,
+ 	}, {
+ 		.compatible = "qcom,sm8450-lpass-rx-macro",
+ 		.data = (void *)LPASS_MACRO_FLAG_HAS_NPL_CLOCK,
+diff --git a/sound/soc/codecs/lpass-tx-macro.c b/sound/soc/codecs/lpass-tx-macro.c
+index a8e83eb60ba2..aefd1e70b66d 100644
+--- a/sound/soc/codecs/lpass-tx-macro.c
++++ b/sound/soc/codecs/lpass-tx-macro.c
+@@ -2493,6 +2493,9 @@ static const struct of_device_id tx_macro_dt_match[] = {
+ 	}, {
+ 		.compatible = "qcom,sm8250-lpass-tx-macro",
+ 		.data = &lpass_ver_9,
++	}, {
++		.compatible = "qcom,sm8350-lpass-tx-macro",
++		.data = &lpass_ver_9,
+ 	}, {
+ 		.compatible = "qcom,sm8450-lpass-tx-macro",
+ 		.data = &lpass_ver_9_2,
+diff --git a/sound/soc/codecs/lpass-va-macro.c b/sound/soc/codecs/lpass-va-macro.c
+index dbc5795b9273..f4fca69ed50e 100644
+--- a/sound/soc/codecs/lpass-va-macro.c
++++ b/sound/soc/codecs/lpass-va-macro.c
+@@ -1772,6 +1772,7 @@ static const struct of_device_id va_macro_dt_match[] = {
+ 	{ .compatible = "qcom,sc7280-lpass-va-macro", .data = &sc7280_va_data },
+ 	{ .compatible = "qcom,sm6115-lpass-va-macro", .data = &sm8450_va_data },
+ 	{ .compatible = "qcom,sm8250-lpass-va-macro", .data = &sm8250_va_data },
++	{ .compatible = "qcom,sm8350-lpass-va-macro", .data = &sm8250_va_data },
+ 	{ .compatible = "qcom,sm8450-lpass-va-macro", .data = &sm8450_va_data },
+ 	{ .compatible = "qcom,sm8550-lpass-va-macro", .data = &sm8550_va_data },
+ 	{ .compatible = "qcom,sc8280xp-lpass-va-macro", .data = &sm8450_va_data },
+diff --git a/sound/soc/codecs/lpass-wsa-macro.c b/sound/soc/codecs/lpass-wsa-macro.c
+index 38e37908baf9..288498d2f757 100644
+--- a/sound/soc/codecs/lpass-wsa-macro.c
++++ b/sound/soc/codecs/lpass-wsa-macro.c
+@@ -2891,6 +2891,9 @@ static const struct of_device_id wsa_macro_dt_match[] = {
+ 	}, {
+ 		.compatible = "qcom,sm8250-lpass-wsa-macro",
+ 		.data = (void *)LPASS_MACRO_FLAG_HAS_NPL_CLOCK,
++	}, {
++		.compatible = "qcom,sm8350-lpass-wsa-macro",
++		.data = (void *)LPASS_MACRO_FLAG_HAS_NPL_CLOCK,
+ 	}, {
+ 		.compatible = "qcom,sm8450-lpass-wsa-macro",
+ 		.data = (void *)LPASS_MACRO_FLAG_HAS_NPL_CLOCK,
+diff --git a/sound/soc/qcom/sm8250.c b/sound/soc/qcom/sm8250.c
+index 33f9969bc659..e2d48ba7ecbb 100644
+--- a/sound/soc/qcom/sm8250.c
++++ b/sound/soc/qcom/sm8250.c
+@@ -313,6 +313,7 @@ static const struct of_device_id snd_sm8250_dt_match[] = {
+ 	{ .compatible = "qcom,qrb5165-rb5-sndcard", .data = "sm8250" },
+ 	{ .compatible = "qcom,sdm660-sndcard", .data = "sdm660" },
+ 	{ .compatible = "qcom,sm8250-sndcard", .data = "sm8250" },
++	{ .compatible = "qcom,sm8350-sndcard", .data = "sm8250" },
+ 	{}
+ };
+ 

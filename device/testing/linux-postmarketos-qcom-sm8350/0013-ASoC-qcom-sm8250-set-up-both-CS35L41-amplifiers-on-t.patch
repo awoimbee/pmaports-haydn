@@ -1,0 +1,79 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Mon, 30 Nov 2026 18:21:02 +0000
+Subject: [PATCH] ASoC: qcom: sm8250: set up both CS35L41 amplifiers on
+ tertiary MI2S
+
+The two CS35L41 amplifiers of the Xiaomi Mi 11i (haydn) share the
+tertiary MI2S link (vendor qcom,tert-mi2s-gpios: gpio120 SCK, gpio121
+data0, gpio122 WS, gpio124 data1).
+
+The startup callback only configured the format of the first codec DAI
+of that link, so the second amplifier was never set up.  Configure all
+codec DAIs, and tell CS35L41 amplifiers the bit clock rate: their PLL
+uses SCLK as reference but keeps the 32.768 kHz reset value as the
+reference rate otherwise, so it never locks and the amplifier never
+reports PUP_DONE.
+
+Both amplifiers play the left channel of the stream.
+---
+ sound/soc/qcom/sm8250.c | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/sound/soc/qcom/sm8250.c b/sound/soc/qcom/sm8250.c
+index e2d48ba7e..e1fe60183 100644
+--- a/sound/soc/qcom/sm8250.c
++++ b/sound/soc/qcom/sm8250.c
+@@ -3,6 +3,7 @@
+ 
+ #include <dt-bindings/sound/qcom,q6afe.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <sound/soc.h>
+ #include <sound/soc-dapm.h>
+@@ -10,6 +11,7 @@
+ #include <sound/pcm_params.h>
+ #include <linux/soundwire/sdw.h>
+ #include <sound/jack.h>
++#include <sound/cs35l41.h>
+ #include <linux/input-event-codes.h>
+ #include "qdsp6/q6afe.h"
+ #include "common.h"
+@@ -125,6 +127,24 @@ static int sm8250_be_hw_params_fixup(struct snd_soc_pcm_runtime *rtd,
+ 	return 0;
+ }
+ 
++/*
++ * The CS35L41 PLL takes SCLK as its reference but keeps the 32.768 kHz reset
++ * value as the reference rate unless told otherwise: without the real bit
++ * clock rate it never locks and the amplifier never powers up.
++ */
++static void sm8250_set_cs35l41_sclk(struct snd_soc_dai *codec_dai,
++				    unsigned int rate)
++{
++	struct snd_soc_component *component = codec_dai->component;
++
++	if (!of_device_is_compatible(component->dev->of_node, "cirrus,cs35l41"))
++		return;
++
++	snd_soc_dai_set_sysclk(codec_dai, 0, rate, SNDRV_PCM_STREAM_PLAYBACK);
++	snd_soc_component_set_sysclk(component, CS35L41_CLKID_SCLK, 0, rate,
++				     SNDRV_PCM_STREAM_PLAYBACK);
++}
++
+ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
+ {
+ 	unsigned int fmt = SND_SOC_DAIFMT_BP_FP;
+@@ -157,7 +177,10 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
+ 			Q6AFE_LPASS_CLK_ID_TER_MI2S_IBIT,
+ 			MI2S_BCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
+ 		snd_soc_dai_set_fmt(cpu_dai, fmt);
+-		snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
++		for_each_rtd_codec_dais(rtd, j, codec_dai) {
++			snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
++			sm8250_set_cs35l41_sclk(codec_dai, MI2S_BCLK_RATE);
++		}
+ 		break;
+ 	case QUINARY_MI2S_RX:
+ 		codec_dai_fmt |= SND_SOC_DAIFMT_NB_NF | SND_SOC_DAIFMT_I2S;

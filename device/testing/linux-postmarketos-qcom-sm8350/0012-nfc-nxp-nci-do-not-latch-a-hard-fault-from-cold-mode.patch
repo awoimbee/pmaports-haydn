@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Mon, 30 Nov 2026 00:07:18 +0100
+Subject: [PATCH] nfc: nxp-nci: do not latch a hard fault from cold-mode
+ interrupts
+
+The interrupt line of the PN5xx on the Xiaomi Mi 11i (haydn) can fire
+while the chip is still in cold mode.  The IRQ thread then latches
+-EREMOTEIO as a hard fault, and since the fault was only cleared when
+entering cold mode, every following write is refused, starting with the
+CORE_RESET sent right after the chip is powered up: the NFC device
+never comes up.
+
+Only latch a hard fault for a live NCI or firmware session, and clear
+it on every mode change.
+---
+ drivers/nfc/nxp-nci/i2c.c | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/nfc/nxp-nci/i2c.c b/drivers/nfc/nxp-nci/i2c.c
+index 92ce096e9b18..113964d7546d 100644
+--- a/drivers/nfc/nxp-nci/i2c.c
++++ b/drivers/nfc/nxp-nci/i2c.c
+@@ -52,8 +52,12 @@ static int nxp_nci_i2c_set_mode(void *phy_id,
+ 	gpiod_set_value_cansleep(phy->gpiod_en, (mode != NXP_NCI_MODE_COLD) ? 1 : 0);
+ 	usleep_range(10000, 15000);
+ 
+-	if (mode == NXP_NCI_MODE_COLD)
+-		phy->hard_fault = 0;
++	/*
++	 * Every mode change starts from a clean state: a fault latched while
++	 * the chip was cold must not block the CORE_RESET sent right after
++	 * powering it up.
++	 */
++	phy->hard_fault = 0;
+ 
+ 	return 0;
+ }
+@@ -227,7 +231,9 @@ static irqreturn_t nxp_nci_i2c_irq_thread_fn(int irq, void *phy_id)
+ 	}
+ 
+ 	if (r == -EREMOTEIO) {
+-		phy->hard_fault = r;
++		/* Reads are expected to fail while the chip is cold. */
++		if (info->mode != NXP_NCI_MODE_COLD)
++			phy->hard_fault = r;
+ 		if (info->mode == NXP_NCI_MODE_FW)
+ 			nxp_nci_fw_recv_frame(phy->ndev, NULL);
+ 	}

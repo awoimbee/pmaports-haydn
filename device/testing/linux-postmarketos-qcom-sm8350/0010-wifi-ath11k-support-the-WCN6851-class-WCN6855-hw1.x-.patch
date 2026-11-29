@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Mon, 30 Nov 2026 18:19:31 +0000
+Subject: [PATCH] wifi: ath11k: support the WCN6851-class WCN6855 hw1.x parts
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The Xiaomi Mi 11i (haydn) carries a WCN6851-class part, an earlier
+WCN6855 revision ("hw1.x"): TCSR_SOC_HW_VERSION reads 0x0110 and the
+stock cnss log reports soc_id 0x400c0110 with chip_family 0xb.  It
+reports major 1, which ath11k rejects, while its target capabilities and
+firmware are the WCN6855 hw2.0 generation, so use the hw2.0
+configuration for it.
+
+Its firmware (WLAN.HSP.1.1.c3-00260) crashes in WMI init - "firmware
+crashed: MHI_CB_EE_RDDM" then "failed to receive wmi unified ready
+event" - when the host advertises 4 vdevs, so limit these parts to the 3
+this firmware generation supports.  hw2.0 parts are unchanged.
+
+Signed-off-by: Arthur Woimbée <arthur.woimbee@gmail.com>
+---
+ drivers/net/wireless/ath/ath11k/pci.c | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/drivers/net/wireless/ath/ath11k/pci.c b/drivers/net/wireless/ath/ath11k/pci.c
+index a163168f3617..fc03093cb81b 100644
+--- a/drivers/net/wireless/ath/ath11k/pci.c
++++ b/drivers/net/wireless/ath/ath11k/pci.c
+@@ -952,6 +952,7 @@ static int ath11k_pci_probe(struct pci_dev *pdev,
+ 	struct ath11k_base *ab;
+ 	struct ath11k_pci *ab_pci;
+ 	u32 soc_hw_version_major, soc_hw_version_minor;
++	bool wcn6855_hw1x = false;
+ 	int ret;
+ 	u32 sub_version;
+ 
+@@ -1035,6 +1036,15 @@ static int ath11k_pci_probe(struct pci_dev *pdev,
+ 		ath11k_pci_read_hw_version(ab, &soc_hw_version_major,
+ 					   &soc_hw_version_minor);
+ 		switch (soc_hw_version_major) {
++		/*
++		 * WCN6851-class parts (an earlier WCN6855 revision, "hw1.x",
++		 * TCSR_SOC_HW_VERSION 0x0110) report major 1, but their target
++		 * capabilities and firmware are the WCN6855 hw2.0 generation.
++		 */
++		case 1:
++			ab->hw_rev = ATH11K_HW_WCN6855_HW20;
++			wcn6855_hw1x = true;
++			break;
+ 		case 2:
+ 			switch (soc_hw_version_minor) {
+ 			case 0x00:
+@@ -1096,6 +1106,14 @@ static int ath11k_pci_probe(struct pci_dev *pdev,
+ 	if (ret)
+ 		goto err_pci_disable_msi;
+ 
++	/*
++	 * The hw1.x firmware (WLAN.HSP.1.1.c3-00260) supports 3 vdevs and
++	 * crashes in WMI init ("firmware crashed: MHI_CB_EE_RDDM", then "failed
++	 * to receive wmi unified ready event") when the host advertises more.
++	 */
++	if (wcn6855_hw1x)
++		ab->hw_params.num_vdevs = min_t(u32, ab->hw_params.num_vdevs, 3);
++
+ 	ret = ath11k_pci_set_irq_affinity_hint(ab_pci, cpumask_of(0));
+ 	if (ret) {
+ 		ath11k_err(ab, "failed to set irq affinity %d\n", ret);

@@ -1,0 +1,153 @@
+# Reference: <https://postmarketos.org/vendorkernel>
+# Kernel config based on: arch/arm64/configs/defconfig
+maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
+_flavor="postmarketos-qcom-sm8350"
+pkgname=linux-$_flavor
+pkgver=7.3.0
+pkgrel=0
+pkgdesc="Mainline kernel fork for SM8350"
+arch="aarch64"
+_carch="arm64"
+url="https://gitlab.postmarketos.org/soc/qualcomm-sm8250/linux"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps
+	pmb:cross-native
+	pmb:kconfigcheck-nftables
+	pmb:kconfigcheck-community
+"
+makedepends="
+	bash
+	bison
+	clang
+	clang-libclang
+	elfutils-dev
+	findutils
+	flex
+	linux-headers
+	lld
+	llvm
+	openssl-dev
+	pahole
+	perl
+	postmarketos-installkernel
+	python3
+	rust
+	rust-bindgen
+	rust-src
+	rustfmt
+"
+
+# Source
+# The fork's 7.3.0 branch has no release tag yet, so pin the commit (the head of
+# branch 7.3.0 as of 2026-11-28).
+_commit="545d0bd620f4e989e39eb81786fa5b5176bdcfdf"
+_config="config-$_flavor.$arch"
+
+# Patches, all needed by the Xiaomi Mi 11i (haydn):
+#
+# To upstream:
+#   0001  FocalTech FT5652 SPI touchscreen driver (+ binding)
+#   0002  Samsung EA8079 panel driver (needs a binding)
+#   0003  SM8350 LPASS LPI pinctrl variant (needs a binding)
+#   0004  SM8350 LPASS macro and sound card compatibles (needs bindings)
+#   0005  hci_qca: wait for the PMU power sequencer
+#   0010  ath11k: WCN6855 hw1.x support
+#   0011  PM8350B haptics driver (needs a binding)
+#   0012  nxp-nci: cold mode hard fault
+#   0013  sm8250 machine driver: both CS35L41 on tertiary MI2S
+#   0014  qcom_battmgr: SM8350 firmware replies
+#   0015  q6afe: LPASS core hardware vote client handle
+#
+# Workarounds to rework before upstreaming:
+#   0006  wcd938x: longer SoundWire TX attach wait (blocks the card probe)
+#   0007  q6v5_pas: retry authentication after a PAS shutdown
+#
+# Bring-up aids, not for upstream:
+#   0008  pcie-qcom: link diagnostics in debugfs
+#   0009  pwrseq-qcom-wcn: force_wcn_rails module parameter
+#
+# The DTS should go upstream as well.
+source="
+	$pkgname-$_commit.tar.gz::https://gitlab.postmarketos.org/soc/qualcomm-sm8250/linux/-/archive/$_commit/linux-$_commit.tar.gz
+	$_config
+	sm8350-xiaomi-haydn.dts
+	0001-Input-add-FocalTech-FT5x06-family-SPI-touchscreen-dr.patch
+	0002-drm-panel-add-Samsung-EA8079-DSC-command-mode-panel.patch
+	0003-pinctrl-qcom-sm8250-lpass-lpi-add-SM8350-support.patch
+	0004-ASoC-qcom-add-SM8350-LPASS-macro-and-sound-card-comp.patch
+	0005-Bluetooth-hci_qca-wait-for-the-PMU-power-sequencer-w.patch
+	0006-ASoC-wcd938x-wait-longer-for-the-SoundWire-TX-slave-.patch
+	0007-remoteproc-qcom_q6v5_pas-retry-authentication-after-.patch
+	0008-PCI-qcom-expose-PARF-ELBI-state-and-allow-a-link-ret.patch
+	0009-power-sequencing-pwrseq-qcom-wcn-add-opt-in-vendor-W.patch
+	0010-wifi-ath11k-support-the-WCN6851-class-WCN6855-hw1.x-.patch
+	0011-Input-add-a-PM8350B-HV-haptics-driver.patch
+	0012-nfc-nxp-nci-do-not-latch-a-hard-fault-from-cold-mode.patch
+	0013-ASoC-qcom-sm8250-set-up-both-CS35L41-amplifiers-on-t.patch
+	0014-power-supply-qcom_battmgr-handle-the-SM8350-firmware.patch
+	0015-ASoC-qcom-q6afe-keep-the-LPASS-core-hardware-vote-cl.patch
+"
+builddir="$srcdir/linux-$_commit"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/config-$_flavor.$arch" .config
+	install -Dm644 "$srcdir/sm8350-xiaomi-haydn.dts" \
+		"$builddir/arch/$_carch/boot/dts/qcom/sm8350-xiaomi-haydn.dts"
+	echo 'dtb-$(CONFIG_ARCH_QCOM) += sm8350-xiaomi-haydn.dtb' \
+		>> "$builddir/arch/$_carch/boot/dts/qcom/Makefile"
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1 ))-$_flavor"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+
+	if [ -e "$builddir/arch/$_carch/boot/vmlinuz.efi" ]; then
+		install -Dm644 "$builddir/arch/$_carch/boot/vmlinuz.efi" \
+			"$pkgdir/boot/linux.efi"
+		install -Dm644 "$builddir/arch/$_carch/boot/vmlinuz" \
+			"$pkgdir/boot/vmlinuz"
+	else
+		echo "WARNING: CONFIG_ZBOOT not enabled!"
+		install -Dm644 "$builddir/arch/$_carch/boot/Image.gz" \
+			"$pkgdir/boot/vmlinuz"
+	fi
+
+	make modules_install dtbs_install \
+		ARCH="$_carch" \
+		LLVM=1 \
+		INSTALL_PATH="$pkgdir"/boot/ \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
+}
+
+sha512sums="
+567e7fbac55be9d3141623a6793d0c96392c6b85256faf511dda38d0a2937789c9a257347c92e9be6ea722ad46ce877f56d27405a17b7ba8f4e07041a344a683  linux-postmarketos-qcom-sm8350-545d0bd620f4e989e39eb81786fa5b5176bdcfdf.tar.gz
+25ed7dcf2dbac34e622a469a2e1cbf2d1a6bea0925d62f6efd48864515110c163b80c7aac847a94707c811f5223c3b3f1b05a8cd5bd01b01c82e27c6ae701f39  config-postmarketos-qcom-sm8350.aarch64
+b15044a76476f24a4e27b6a7c1de585a701990252b604f25b57b508e52495b0944b44ff58ad56a4dbe90521e789f541ef2bd3d0e4103d13cead2f134890de202  sm8350-xiaomi-haydn.dts
+1d1c79211d42a29279521260307cd85ea72831cb2b8642d613f8e38be6e335a4f13457def7191f9228228849cba1b5650ce2d134524f10d692ba48d0c403eb61  0001-Input-add-FocalTech-FT5x06-family-SPI-touchscreen-dr.patch
+7128ded881c28df641a24ccd2f76cef8b7c8395c76980a7820fe9e1f0bc0040f420b98659397844db13701b27bf903dadcd84aa4690c87de7a922b24480f19e1  0002-drm-panel-add-Samsung-EA8079-DSC-command-mode-panel.patch
+5ec171296294fdeb851b5657e4cd51a5982b8a651689e1bed2612270a18792c5c9f5fa599b0852cac788e94ed55aec20ff068eb021de9d954dd6554c2f34f529  0003-pinctrl-qcom-sm8250-lpass-lpi-add-SM8350-support.patch
+6a748538ab0cdfd6b340607ba55cff3fae7c07f6b94044cc18d0021d3d350a1ca9c1e17b70b2e724dd4a6584e2bb30d0be6275ec675e6d54ee2ec728db6e5043  0004-ASoC-qcom-add-SM8350-LPASS-macro-and-sound-card-comp.patch
+9e565c8e56fa473b324692fc1fb51ef5d22d889a449d44a6b4af884cf35cfcea002ad77ac8b1e02a139e33963e2f2d6eed4da168284b8c80fae84c47cd05b8f4  0005-Bluetooth-hci_qca-wait-for-the-PMU-power-sequencer-w.patch
+d8fcc58773aab019c3ef2f674bdbe2a57115be7c671a406b770ff97e871ee064fd71bec4556250919f05fb8a51223b9826338551bb31aa769abff5f99a146ea0  0006-ASoC-wcd938x-wait-longer-for-the-SoundWire-TX-slave-.patch
+30eebf8d813244e9d7e2a685c8de5086fd7a625f4df72f2474175da4c00279b0d5c4072480f1b375f0451a18897170ad8f4027e81b3412b1658a6ecd656ed150  0007-remoteproc-qcom_q6v5_pas-retry-authentication-after-.patch
+fca383e127f56550b3afdfaaf712b794c4587357d7bebec0af0d6d77b4dcab41ecfe3fb52ad476977abc3f8c937ddeff9e96562ec9fa69fad320825d62517a58  0008-PCI-qcom-expose-PARF-ELBI-state-and-allow-a-link-ret.patch
+3bd74346f1162d96d87faddaf3cc19e945ec5c5f953d0b747de945dfcdb52e7e72d764d3ca76eabb6f22fa3646f3caab18e7217595d705de6a5b2ab71f72ea48  0009-power-sequencing-pwrseq-qcom-wcn-add-opt-in-vendor-W.patch
+82f9b80cd2397adf732e7bf4e0cad433bb31b7f605a72dbbc923300e02aeb62ae270ea3c091d190c5de6b115289ee0ce96ce7349f815b1c3afb1e0d200a25eec  0010-wifi-ath11k-support-the-WCN6851-class-WCN6855-hw1.x-.patch
+63ac171b262ea43ae03664355a9c160ce25b463f4151dfbaaec0e19e8e6023cf48ce3c4e9e4bbe9d1e81e180d9448088c0dc96c38e16d1d271c32b1e87bf7b03  0011-Input-add-a-PM8350B-HV-haptics-driver.patch
+4832dabf579ff778b22e78b48f4a473f7a264a16382b5de95f76f93db9878bbcc1b7bf370d74b4ec231380eb04679a8750f0ce4854ba54f8184d50624cc396c1  0012-nfc-nxp-nci-do-not-latch-a-hard-fault-from-cold-mode.patch
+e84bdd890b6621a4c694709b3244edfb4af4c7dcbb9f943d38cba45ec8fb232c039fb604b657230166bdac71510510d56d3e212b73347b2e7e02ef1e2f4032bd  0013-ASoC-qcom-sm8250-set-up-both-CS35L41-amplifiers-on-t.patch
+b7bc12efd9466cb6e36048969305a97f884d4c351a21891c53727c0106e40a08037aa99cd8ce7a8bb696402241fc16119c8c60677ce9ddab84c88d005fbc86a0  0014-power-supply-qcom_battmgr-handle-the-SM8350-firmware.patch
+02975d354f985b417eac92869be8d2a0a7c8f84c6945a3b08a1ce031d1a819ec4fbfcac1dc8de2f80fd83b3cbf961eae623a4e6fbcddd2b93f2aef448b43113a  0015-ASoC-qcom-q6afe-keep-the-LPASS-core-hardware-vote-cl.patch
+"
