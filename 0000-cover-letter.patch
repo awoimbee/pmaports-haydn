@@ -1,6 +1,6 @@
-From 54b45a513bd684f14707516c17a0bd8f7d3e9506 Mon Sep 17 00:00:00 2001
+From b7eb973edacf9f1dee0ffdb6597c6a180c16896c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Mon, 30 Nov 2026 00:41:22 +0100
+Date: Mon, 30 Nov 2026 11:04:47 +0100
 Subject: [PATCH 0/2] Xiaomi Mi 11i (haydn): new device, kernel 7.3.0
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -30,7 +30,7 @@ linux-postmarketos-qcom-sm8350 was archived by the "archive unmaintained
 packages" sweep (empty maintainer field), not for anything SM8350-specific.
 It is adopted back, moved from the abandoned 6.7 fork to the postmarketOS
 SM8250 fork's 7.3.0 branch (pinned by commit, the branch has no tag yet) and
-carries twelve device patches on top.
+carries fourteen device patches on top.
 
 Arthur Woimbée (2):
   linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
@@ -53,12 +53,14 @@ Arthur Woimbée (2):
  ...n-optional-vendor-WLAN-rail-voltages.patch |  117 +
  ...-support-WCN6851-class-WCN6855-hw1.x.patch |   69 +
  ...rl-qcom-add-SM8350-LPASS-LPI-variant.patch |  111 +
- ...-input-add-PM8350B-HV-haptics-driver.patch |  490 ++
+ ...-input-add-PM8350B-HV-haptics-driver.patch |  531 ++
  ...012-nfc-nxp-nci-cold-mode-hard-fault.patch |   40 +
- .../linux-postmarketos-qcom-sm8350/APKBUILD   |  119 +
+ ...qcom-sm8250-enable-primary-MI2S-MCLK.patch |   34 +
+ ...-supply-qcom_battmgr-SM8350-payloads.patch |   62 +
+ .../linux-postmarketos-qcom-sm8350/APKBUILD   |  123 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4270 ++++++++++-------
- .../sm8350-xiaomi-haydn.dts                   | 1787 +++++++
- 22 files changed, 7369 insertions(+), 1876 deletions(-)
+ .../sm8350-xiaomi-haydn.dts                   | 1813 +++++++
+ 24 files changed, 7536 insertions(+), 1876 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/alsa-ucm-conf-xiaomi-haydn/APKBUILD
  create mode 100644 device/testing/alsa-ucm-conf-xiaomi-haydn/HiFi.conf
@@ -78,6 +80,8 @@ Arthur Woimbée (2):
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0014-power-supply-qcom_battmgr-SM8350-payloads.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
  rename device/{archived => testing}/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 (74%)
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts

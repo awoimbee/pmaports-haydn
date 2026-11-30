@@ -1,4 +1,4 @@
-From 345b19c5957a5f51e8899499a7fef0129c9d3b61 Mon Sep 17 00:00:00 2001
+From fa901914945c05b6db07aa5795ce91dede29b59d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 Date: Sun, 29 Nov 2026 22:19:27 +0100
 Subject: [PATCH 1/2] linux-postmarketos-qcom-sm8350: unarchive and update to
@@ -42,12 +42,14 @@ used as-is).
  ...n-optional-vendor-WLAN-rail-voltages.patch |  117 +
  ...-support-WCN6851-class-WCN6855-hw1.x.patch |   69 +
  ...rl-qcom-add-SM8350-LPASS-LPI-variant.patch |  111 +
- ...-input-add-PM8350B-HV-haptics-driver.patch |  490 ++
+ ...-input-add-PM8350B-HV-haptics-driver.patch |  531 ++
  ...012-nfc-nxp-nci-cold-mode-hard-fault.patch |   40 +
- .../linux-postmarketos-qcom-sm8350/APKBUILD   |  119 +
+ ...qcom-sm8250-enable-primary-MI2S-MCLK.patch |   34 +
+ ...-supply-qcom_battmgr-SM8350-payloads.patch |   62 +
+ .../linux-postmarketos-qcom-sm8350/APKBUILD   |  123 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4270 ++++++++++-------
- .../sm8350-xiaomi-haydn.dts                   | 1787 +++++++
- 16 files changed, 7155 insertions(+), 1876 deletions(-)
+ .../sm8350-xiaomi-haydn.dts                   | 1813 +++++++
+ 18 files changed, 7322 insertions(+), 1876 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
@@ -61,6 +63,8 @@ used as-is).
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0014-power-supply-qcom_battmgr-SM8350-payloads.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
  rename device/{archived => testing}/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 (74%)
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
@@ -2458,11 +2462,11 @@ index 000000000..242edfe0d
 + };
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch b/device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch
 new file mode 100644
-index 000000000..5d2203849
+index 000000000..61892c4d2
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch
-@@ -0,0 +1,490 @@
-+From bf70d6418d331562e105f654eff6c76440915c0b Mon Sep 17 00:00:00 2001
+@@ -0,0 +1,531 @@
++From 294d9f1b9578fe4f14ce5c7452b8fe7714416999 Mon Sep 17 00:00:00 2001
 +From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 +Date: Sun, 29 Nov 2026 23:40:42 +0100
 +Subject: [PATCH 1/2] Input: add a PM8350B HV haptics driver
@@ -2470,8 +2474,8 @@ index 000000000..5d2203849
 +---
 + drivers/input/misc/Kconfig           |  11 +
 + drivers/input/misc/Makefile          |   1 +
-+ drivers/input/misc/pm8350b-haptics.c | 438 +++++++++++++++++++++++++++
-+ 3 files changed, 450 insertions(+)
++ drivers/input/misc/pm8350b-haptics.c | 479 +++++++++++++++++++++++++++
++ 3 files changed, 491 insertions(+)
 + create mode 100644 drivers/input/misc/pm8350b-haptics.c
 +
 +diff --git a/drivers/input/misc/Kconfig b/drivers/input/misc/Kconfig
@@ -2510,10 +2514,10 @@ index 000000000..5d2203849
 + obj-$(CONFIG_INPUT_PWM_BEEPER)		+= pwm-beeper.o
 +diff --git a/drivers/input/misc/pm8350b-haptics.c b/drivers/input/misc/pm8350b-haptics.c
 +new file mode 100644
-+index 000000000..d6f8418ea
++index 000000000..ea7be6349
 +--- /dev/null
 ++++ b/drivers/input/misc/pm8350b-haptics.c
-+@@ -0,0 +1,438 @@
++@@ -0,0 +1,479 @@
 ++// SPDX-License-Identifier: GPL-2.0-only
 ++/*
 ++ * Qualcomm PM8350B HV haptics (HAP520) force-feedback driver.
@@ -2527,17 +2531,18 @@ index 000000000..5d2203849
 ++ * drivers/input/misc/qcom-hv-haptics.c driver.
 ++ */
 ++
-++#include <linux/bitfield.h>
 ++#include <linux/bits.h>
 ++#include <linux/delay.h>
 ++#include <linux/device.h>
 ++#include <linux/input.h>
 ++#include <linux/module.h>
+++#include <linux/mutex.h>
 ++#include <linux/nvmem-consumer.h>
 ++#include <linux/of.h>
 ++#include <linux/platform_device.h>
 ++#include <linux/regmap.h>
 ++#include <linux/slab.h>
+++#include <linux/spinlock.h>
 ++#include <linux/workqueue.h>
 ++
 ++#define HAP_CFG_EN_CTL_REG		0x46
@@ -2551,8 +2556,6 @@ index 000000000..5d2203849
 ++
 ++#define HAP_CFG_SPMI_PLAY_REG		0x4c
 ++#define PLAY_EN_BIT			BIT(7)
-++#define BRAKE_EN_BIT			BIT(3)
-++#define PAT_SRC_MASK			GENMASK(2, 0)
 ++#define PAT_SRC_DIRECT_PLAY		1
 ++
 ++#define HAP_CFG_BRAKE_MODE_CFG_REG	0x50
@@ -2588,8 +2591,22 @@ index 000000000..5d2203849
 ++	struct regmap *regmap;
 ++	struct nvmem_device *cfg_sdam;
 ++	struct input_dev *input;
+++
+++	/* Serialises the register sequences (work context only). */
+++	struct mutex io_lock;
+++	struct delayed_work apply_work;
 ++	struct delayed_work stop_work;
 ++	struct delayed_work boost_work;
+++
+++	/*
+++	 * The input FF playback callback runs under rcu_read_lock() and
+++	 * must not sleep, so it only records the request here and the work
+++	 * does the I2C/SPMI access.
+++	 */
+++	spinlock_t pending_lock;
+++	int pending;			/* -1 idle, 0 stop, 1 start */
+++	u8 pending_amp;
+++	u16 pending_len;
 ++
 ++	u32 cfg_base;
 ++	u32 ptn_base;
@@ -2598,10 +2615,8 @@ index 000000000..5d2203849
 ++	u32 drv_wf;
 ++	bool brake_disable;
 ++
-++	struct ff_effect effect;
 ++	bool playing;
 ++	bool boost_on;
-++	struct mutex lock;
 ++};
 ++
 ++static int hap_write(struct pm8350b_haptics *h, u32 base, u8 reg, u8 val)
@@ -2638,12 +2653,12 @@ index 000000000..5d2203849
 ++
 ++	val = on ? HAP_VREG_ON_VAL : HAP_VREG_OFF_VAL;
 ++	ret = nvmem_device_write(h->cfg_sdam, PBS_ARG_REG, 1, &val);
-++	if (ret)
+++	if (ret < 0)
 ++		return ret;
 ++
 ++	val = PBS_TRIG_SET_VAL;
 ++	ret = nvmem_device_write(h->cfg_sdam, PBS_TRIG_SET_REG, 1, &val);
-++	if (ret)
+++	if (ret < 0)
 ++		return ret;
 ++
 ++	h->boost_on = on;
@@ -2709,10 +2724,50 @@ index 000000000..5d2203849
 ++		container_of(to_delayed_work(work), struct pm8350b_haptics,
 ++			     boost_work);
 ++
-++	mutex_lock(&h->lock);
+++	mutex_lock(&h->io_lock);
 ++	if (!h->playing)
 ++		pm8350b_boost(h, false);
-++	mutex_unlock(&h->lock);
+++	mutex_unlock(&h->io_lock);
+++}
+++
+++static void pm8350b_apply_work(struct work_struct *work)
+++{
+++	struct pm8350b_haptics *h =
+++		container_of(to_delayed_work(work), struct pm8350b_haptics,
+++			     apply_work);
+++	unsigned long flags;
+++	int pending;
+++	u8 amp;
+++	u16 len;
+++
+++	spin_lock_irqsave(&h->pending_lock, flags);
+++	pending = h->pending;
+++	amp = h->pending_amp;
+++	len = h->pending_len;
+++	h->pending = -1;
+++	spin_unlock_irqrestore(&h->pending_lock, flags);
+++
+++	if (pending < 0)
+++		return;
+++
+++	cancel_delayed_work_sync(&h->stop_work);
+++	mutex_lock(&h->io_lock);
+++	if (pending) {
+++		int ret = pm8350b_start(h, amp);
+++
+++		if (ret) {
+++			dev_err(h->dev, "failed to start haptics: %d\n", ret);
+++		} else {
+++			h->playing = true;
+++			if (len)
+++				schedule_delayed_work(&h->stop_work,
+++						      msecs_to_jiffies(len));
+++		}
+++	} else if (h->playing) {
+++		h->playing = false;
+++		pm8350b_stop(h);
+++	}
+++	mutex_unlock(&h->io_lock);
 ++}
 ++
 ++static void pm8350b_effect_stop_work(struct work_struct *work)
@@ -2721,17 +2776,17 @@ index 000000000..5d2203849
 ++		container_of(to_delayed_work(work), struct pm8350b_haptics,
 ++			     stop_work);
 ++
-++	mutex_lock(&h->lock);
+++	mutex_lock(&h->io_lock);
 ++	if (h->playing) {
 ++		h->playing = false;
 ++		pm8350b_stop(h);
 ++	}
-++	mutex_unlock(&h->lock);
+++	mutex_unlock(&h->io_lock);
 ++}
 ++
 ++static u8 pm8350b_amplitude(const struct ff_effect *effect)
 ++{
-++	u32 magnitude;
+++	s32 magnitude;
 ++
 ++	switch (effect->type) {
 ++	case FF_RUMBLE:
@@ -2741,73 +2796,58 @@ index 000000000..5d2203849
 ++			     DIRECT_PLAY_MAX_AMPLITUDE);
 ++	case FF_PERIODIC:
 ++		magnitude = effect->u.periodic.magnitude;
-++		if (magnitude > 0x7fff)
-++			magnitude = 0x7fff;
-++		return magnitude * DIRECT_PLAY_MAX_AMPLITUDE / 0x7fff;
+++		break;
 ++	case FF_CONSTANT:
 ++		magnitude = effect->u.constant.level;
-++		if (magnitude > 0x7fff)
-++			magnitude = 0x7fff;
-++		return magnitude * DIRECT_PLAY_MAX_AMPLITUDE / 0x7fff;
+++		break;
 ++	default:
 ++		return 0;
 ++	}
+++
+++	magnitude = clamp(magnitude, 0, 0x7fff);
+++	return magnitude * DIRECT_PLAY_MAX_AMPLITUDE / 0x7fff;
 ++}
 ++
 ++static int pm8350b_ff_upload(struct input_dev *dev, struct ff_effect *effect,
 ++			     struct ff_effect *old)
 ++{
-++	struct pm8350b_haptics *h = input_get_drvdata(dev);
-++
 ++	if (!test_bit(effect->type, dev->ffbit))
 ++		return -EINVAL;
-++
-++	mutex_lock(&h->lock);
-++	h->effect = *effect;
-++	mutex_unlock(&h->lock);
 ++
 ++	return 0;
 ++}
 ++
+++/*
+++ * Called from input_ff_event() under rcu_read_lock(): no sleeping, no
+++ * mutexes.  Record the request and let pm8350b_apply_work() do the I/O.
+++ */
 ++static int pm8350b_ff_playback(struct input_dev *dev, int effect_id, int value)
 ++{
 ++	struct pm8350b_haptics *h = input_get_drvdata(dev);
 ++	const struct ff_effect *effect = &dev->ff->effects[effect_id];
-++	int ret = 0;
+++	unsigned long flags;
 ++
-++	cancel_delayed_work_sync(&h->stop_work);
-++	mutex_lock(&h->lock);
-++	if (value) {
-++		ret = pm8350b_start(h, pm8350b_amplitude(effect));
-++		if (ret) {
-++			dev_err(h->dev, "failed to start haptics: %d\n", ret);
-++			goto out;
-++		}
-++		h->playing = true;
-++		if (effect->replay.length)
-++			schedule_delayed_work(&h->stop_work,
-++					      msecs_to_jiffies(effect->replay.length));
-++	} else if (h->playing) {
-++		h->playing = false;
-++		pm8350b_stop(h);
-++	}
-++out:
-++	mutex_unlock(&h->lock);
-++	return ret;
+++	spin_lock_irqsave(&h->pending_lock, flags);
+++	h->pending = value ? 1 : 0;
+++	h->pending_amp = pm8350b_amplitude(effect);
+++	h->pending_len = effect->replay.length;
+++	spin_unlock_irqrestore(&h->pending_lock, flags);
+++
+++	schedule_delayed_work(&h->apply_work, 0);
+++	return 0;
 ++}
 ++
 ++static int pm8350b_ff_erase(struct input_dev *dev, int effect_id)
 ++{
 ++	struct pm8350b_haptics *h = input_get_drvdata(dev);
+++	unsigned long flags;
 ++
-++	cancel_delayed_work_sync(&h->stop_work);
-++	mutex_lock(&h->lock);
-++	if (h->playing) {
-++		h->playing = false;
-++		pm8350b_stop(h);
-++	}
-++	mutex_unlock(&h->lock);
+++	spin_lock_irqsave(&h->pending_lock, flags);
+++	h->pending = 0;
+++	h->pending_len = 0;
+++	spin_unlock_irqrestore(&h->pending_lock, flags);
 ++
+++	schedule_delayed_work(&h->apply_work, 0);
 ++	return 0;
 ++}
 ++
@@ -2857,7 +2897,10 @@ index 000000000..5d2203849
 ++		h->cfg_sdam = NULL;
 ++	}
 ++
-++	mutex_init(&h->lock);
+++	mutex_init(&h->io_lock);
+++	spin_lock_init(&h->pending_lock);
+++	h->pending = -1;
+++	INIT_DELAYED_WORK(&h->apply_work, pm8350b_apply_work);
 ++	INIT_DELAYED_WORK(&h->stop_work, pm8350b_effect_stop_work);
 ++	INIT_DELAYED_WORK(&h->boost_work, pm8350b_boost_off_work);
 ++
@@ -2927,11 +2970,13 @@ index 000000000..5d2203849
 ++{
 ++	struct pm8350b_haptics *h = platform_get_drvdata(pdev);
 ++
+++	cancel_delayed_work_sync(&h->apply_work);
 ++	cancel_delayed_work_sync(&h->stop_work);
+++	mutex_lock(&h->io_lock);
 ++	pm8350b_stop(h);
+++	mutex_unlock(&h->io_lock);
 ++	flush_delayed_work(&h->boost_work);
-++	/* input_ff_destroy() is done by input_unregister_device(); calling it
-++	 * here as well would leave dev->ff dangling for evdev's cleanup. */
+++	/* input_ff_destroy() is done by input_unregister_device(). */
 ++}
 ++
 ++static const struct of_device_id pm8350b_haptics_of_match[] = {
@@ -2954,11 +2999,11 @@ index 000000000..5d2203849
 ++MODULE_LICENSE("GPL");
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch b/device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch
 new file mode 100644
-index 000000000..95fe17eb6
+index 000000000..f8acb4232
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch
 @@ -0,0 +1,40 @@
-+From 5131d112861475bf7be67bd1a1e151bf7bdf7385 Mon Sep 17 00:00:00 2001
++From fa939fdfdfada877db152137d406cdc597102ecc Mon Sep 17 00:00:00 2001
 +From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 +Date: Mon, 30 Nov 2026 00:07:18 +0100
 +Subject: [PATCH 2/2] nfc: nxp-nci: do not latch a hard fault from cold-mode
@@ -2998,12 +3043,120 @@ index 000000000..95fe17eb6
 + 		if (info->mode == NXP_NCI_MODE_FW)
 + 			nxp_nci_fw_recv_frame(phy->ndev, NULL);
 + 	}
+diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch b/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
+new file mode 100644
+index 000000000..57c13e6e3
+--- /dev/null
++++ b/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
+@@ -0,0 +1,34 @@
++From fc76bf1431557f077cd0d15455d1b46392a8286c Mon Sep 17 00:00:00 2001
++From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
++Date: Mon, 30 Nov 2026 10:12:18 +0100
++Subject: [PATCH] ASoC: qcom: sm8250: enable the primary MI2S master clock
++
++---
++ sound/soc/qcom/sm8250.c | 7 +++++++
++ 1 file changed, 7 insertions(+)
++
++diff --git a/sound/soc/qcom/sm8250.c b/sound/soc/qcom/sm8250.c
++index e2d48ba7e..aabe8974e 100644
++--- a/sound/soc/qcom/sm8250.c
+++++ b/sound/soc/qcom/sm8250.c
++@@ -17,6 +17,7 @@
++ #include "sdw.h"
++ 
++ #define MI2S_BCLK_RATE		1536000
+++#define MI2S_MCLK_RATE		12288000
++ #define TDM_BCLK_RATE		12288000
++ 
++ static unsigned int tdm_slot_offset[8] = {0, 4, 8, 12, 16, 20, 24, 28};
++@@ -137,6 +138,12 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
++ 	switch (cpu_dai->id) {
++ 	case PRIMARY_MI2S_RX:
++ 		codec_dai_fmt |= SND_SOC_DAIFMT_NB_NF | SND_SOC_DAIFMT_I2S;
+++		/* The speaker amplifiers need a continuous master clock on the
+++		 * primary MI2S MCLK pin, not just the bit clock that starts
+++		 * with the AFE port. */
+++		snd_soc_dai_set_sysclk(cpu_dai,
+++			Q6AFE_LPASS_CLK_ID_MCLK_1,
+++			MI2S_MCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
++ 		snd_soc_dai_set_sysclk(cpu_dai,
++ 			Q6AFE_LPASS_CLK_ID_PRI_MI2S_IBIT,
++ 			MI2S_BCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
+diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0014-power-supply-qcom_battmgr-SM8350-payloads.patch b/device/testing/linux-postmarketos-qcom-sm8350/0014-power-supply-qcom_battmgr-SM8350-payloads.patch
+new file mode 100644
+index 000000000..f19fb38de
+--- /dev/null
++++ b/device/testing/linux-postmarketos-qcom-sm8350/0014-power-supply-qcom_battmgr-SM8350-payloads.patch
+@@ -0,0 +1,62 @@
++From 6e1ca58c2ed8bfefdbc0c7e8466e68845ffbbb1f Mon Sep 17 00:00:00 2001
++From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
++Date: Mon, 30 Nov 2026 10:47:50 +0100
++Subject: [PATCH] power: supply: qcom_battmgr: handle short/oversized SM8350
++ payloads
++
++---
++ drivers/power/supply/qcom_battmgr.c | 24 ++++++++++++++++++++----
++ 1 file changed, 20 insertions(+), 4 deletions(-)
++
++diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
++index 7716eb9e1..b59f2c88e 100644
++--- a/drivers/power/supply/qcom_battmgr.c
+++++ b/drivers/power/supply/qcom_battmgr.c
++@@ -1376,27 +1376,43 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
++ 	if (payload_len < sizeof(__le32)) {
++ 		dev_warn(battmgr->dev, "invalid payload length for %#x: %zd\n",
++ 			 opcode, len);
++-		return;
+++		battmgr->error = -ENODATA;
+++		goto out_complete;
++ 	}
++ 
++ 	switch (opcode) {
++ 	case BATTMGR_BAT_PROPERTY_GET:
++ 		property = le32_to_cpu(resp->intval.property);
++ 		if (property == BATT_MODEL_NAME) {
+++			/* This firmware answers the model-name request with a
+++			 * plain intval (usually result = -ENODATA) instead of
+++			 * the string structure. */
+++			if (payload_len == sizeof(resp->intval)) {
+++				battmgr->error =
+++					le32_to_cpu(resp->intval.result);
+++				goto out_complete;
+++			}
++ 			if (payload_len != sizeof(resp->strval)) {
++ 				dev_warn(battmgr->dev,
++ 					 "invalid payload length for BATT_MODEL_NAME request: %zd\n",
++ 					 payload_len);
++ 				battmgr->error = -ENODATA;
++-				return;
+++				goto out_complete;
++ 			}
++ 		} else {
++-			if (payload_len != sizeof(resp->intval)) {
+++			/* The SM8350 firmware returns a full battery
+++			 * structure for the TTF/TTE requests; the value we
+++			 * need is still at the start of the intval. */
+++			bool ttf = property == BATT_TTF_AVG ||
+++				   property == BATT_TTE_AVG;
+++
+++			if (payload_len != sizeof(resp->intval) &&
+++			    !(ttf && payload_len > sizeof(resp->intval))) {
++ 				dev_warn(battmgr->dev,
++ 					 "invalid payload length for %#x request: %zd\n",
++ 					 property, payload_len);
++ 				battmgr->error = -ENODATA;
++-				return;
+++				goto out_complete;
++ 			}
++ 
++ 			battmgr->error = le32_to_cpu(resp->intval.result);
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
 new file mode 100644
-index 000000000..61b1e1c5e
+index 000000000..b85df4beb
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,123 @@
 +# Reference: <https://postmarketos.org/vendorkernel>
 +# Kernel config based on: arch/arm64/configs/defconfig
 +maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
@@ -3059,6 +3212,8 @@ index 000000000..61b1e1c5e
 +	0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
 +	0011-input-add-PM8350B-HV-haptics-driver.patch
 +	0012-nfc-nxp-nci-cold-mode-hard-fault.patch
++	0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
++	0014-power-supply-qcom_battmgr-SM8350-payloads.patch
 +"
 +builddir="$srcdir/linux-$_commit"
 +
@@ -3109,7 +3264,7 @@ index 000000000..61b1e1c5e
 +sha512sums="
 +567e7fbac55be9d3141623a6793d0c96392c6b85256faf511dda38d0a2937789c9a257347c92e9be6ea722ad46ce877f56d27405a17b7ba8f4e07041a344a683  linux-postmarketos-qcom-sm8350-545d0bd620f4e989e39eb81786fa5b5176bdcfdf.tar.gz
 +f9bf455bc4806f250d70196304ee8e05cc2c4412dee0a7766f4de524579e3248d91c887d0585ccd9160ed443395e98e4a568d2de5b8a72ccbd24dc8cd2d2d42c  config-postmarketos-qcom-sm8350.aarch64
-+b23f36e187ffa8f62e52a1972a184e18e25f9ce82076d7b488f1573f80d4f0ed4f1b408edbd8ab3cf592c738afb3d6911b603d46f1043785ce3ebed35e22ecd8  sm8350-xiaomi-haydn.dts
++02d158d0d4932f98329fe13bd36f29fa6c8b71b75070b31755f46a3248906f8f16262f6e387f111a6766ebd6fd9217ce940135ebb2b0af83171c982e21a60014  sm8350-xiaomi-haydn.dts
 +e12c269f15875d3f3dd9901344a4c8266bb43e37263015e45b18b09267865bc551a9fc2756354857c0b5280f86942943ae21435cda93afcc9d7d3a7d64333e38  0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
 +457cb69ecd81456d0fc9f34eb7f0723f386497f09279da51b6e9252a998b739886814eea271b624beb7dabd6b82e413a36a7841828824aac1e47f7930245c3c4  0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
 +305def639e0779dceefde18574cd82202bc587fb22997bffa829f22a231ca685029f30596b3d11e1074049b441e75b97595671d01b82ce85931e431bfa5bc850  0003-soc-qcom-add-SM8350-audio-compatibles.patch
@@ -3120,8 +3275,10 @@ index 000000000..61b1e1c5e
 +f283b979ec460efdbbb4e8fa49422c7199b533c5423faaba3a8faf4200f83506adbb46843f4aab9bf30e4e88c4b3214e5c3e62aa537026730d9c9c6c1d0a86db  0008-pwrseq-qcom-wcn-optional-vendor-WLAN-rail-voltages.patch
 +6298aae9711ab9a42789d38cf36a068444f72c23a48929f02883aaf17d4e1f9025f34532c27465a2a59906650517656df76577bc829169287447050f7270d938  0009-ath11k-support-WCN6851-class-WCN6855-hw1.x.patch
 +a67630c411796ced90a6009ccdcdbd774d2acf7dbb0801019ded10e478043e91c71d34b64143a5b340b385590eb53109808ad878c8edc35434e96c50ecf66777  0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
-+42caf5deb0f209bc398bb1c46890c9eebd123f3714786d377969c66a9edbf88bf593b1930b158bb37005cc7871068904faeccd2aba1044b8e48fa9f7f04658fc  0011-input-add-PM8350B-HV-haptics-driver.patch
-+313b40075c1c72bcef75d9800b842cbac2054db387a2c34a953a685ef5d23b619584eb7a6809a946da095bfb9c919bcdeb105444d3bf51b794e00dacee862bd0  0012-nfc-nxp-nci-cold-mode-hard-fault.patch
++59f1221c10f9500dd88baf7e47f89d689e32492a4855668ca8f3626029a0728628b2129a9104c30484ef2cfdb6b9b6e3c6a947cbd106c4376d03fb3a181c1f6f  0011-input-add-PM8350B-HV-haptics-driver.patch
++b3c0770acc2365a98d0a5e3b522a79000895b88d9ef9f2bd4947c998b693491941cf11b7b8000151f2c1445a3ab3521b8eaf61382c8dec750156ace9bfb487d7  0012-nfc-nxp-nci-cold-mode-hard-fault.patch
++b37796233a684a210644edfefd72ecca0e63a6d948f2ea3cf59c3487e799ec9d95c447b5e3b57e228d836501a81106d82d772120d5b1b2047a658c6defff6375  0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
++7de5e08bd82f74783ba086c3fcffd4a72c530d68f0660711d52d55f57e5c3f69e7763087e6a2862ce53c39cf4061b9116a46b670f4bdddc556fe1a4101681368  0014-power-supply-qcom_battmgr-SM8350-payloads.patch
 +"
 diff --git a/device/archived/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 b/device/testing/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64
 similarity index 74%
@@ -11809,10 +11966,10 @@ index 235d082cc..ed66e451f 100644
 +CONFIG_IO_URING_BPF_OPS=y
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts b/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
 new file mode 100644
-index 000000000..1ce672b43
+index 000000000..718af00cf
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
-@@ -0,0 +1,1787 @@
+@@ -0,0 +1,1813 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Xiaomi Mi 11i (haydn) - SM8350 / Snapdragon 888
@@ -12391,9 +12548,24 @@ index 000000000..1ce672b43
 +};
 +
 +&tlmm {
++	qup15_i2c_pullup: qup15-i2c-pullup-state {
++		pins = "gpio60", "gpio61";
++		function = "qup15";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
 +	/* Primary MI2S out to the CS35L41 amps: sck gpio125, data0 gpio126,
 +	 * ws gpio128.  (gpio127 / data1 is not wired.) */
 +	pri_mi2s_active: pri-mi2s-active-state {
++		mclk-pins {
++			pins = "gpio123";
++			function = "pri_mi2s";
++			drive-strength = <8>;
++			bias-disable;
++			output-high;
++		};
++
 +		sck-pins {
 +			pins = "gpio125";
 +			function = "mi2s0_sck";
@@ -12937,6 +13109,11 @@ index 000000000..1ce672b43
 +
 +&i2c15 {
 +	status = "okay";
++
++	/* The NFC I2C bus has no external pull-ups on this board; the vendor
++	 * DT enables the SoC internal ones. */
++	pinctrl-names = "default";
++	pinctrl-0 = <&qup15_i2c_pullup>;
 +
 +	nfc@28 {
 +		compatible = "nxp,nxp-nci-i2c";
@@ -13517,6 +13694,9 @@ index 000000000..1ce672b43
 +		interrupts = <44 IRQ_TYPE_LEVEL_LOW>;
 +		reset-gpios = <&tlmm 15 GPIO_ACTIVE_HIGH>;
 +
++		VA-supply = <&pm8350c_l6>;
++		VP-supply = <&pm8350c_l7>;
++
 +		cirrus,boost-type = <0>;
 +		cirrus,boost-peak-milliamp = <4000>;
 +		cirrus,boost-ind-nanohenry = <1000>;
@@ -13536,6 +13716,9 @@ index 000000000..1ce672b43
 +		interrupt-parent = <&tlmm>;
 +		interrupts = <79 IRQ_TYPE_LEVEL_LOW>;
 +		reset-gpios = <&tlmm 42 GPIO_ACTIVE_HIGH>;
++
++		VA-supply = <&pm8350c_l6>;
++		VP-supply = <&pm8350c_l7>;
 +
 +		cirrus,boost-type = <0>;
 +		cirrus,boost-peak-milliamp = <4000>;

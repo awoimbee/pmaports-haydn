@@ -3,8 +3,8 @@
 Branch: `xiaomi-haydn-testing` (2 signed commits on top of `main` @ `a11a5c1`)
 
 ```
-345b19c5 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
-54b45a51 device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+fa9019149 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
+b7eb973ed device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 ```
 
 Target category: **testing** (`device/testing/device-xiaomi-haydn`).
@@ -133,7 +133,7 @@ board-name keys ath11k looks up for this device.
 ### Kernel notes
 
 The package tracks the postmarketOS SM8250 fork's `7.3.0` branch, pinned by
-commit. The twelve patches are device bring-up fixes; several are candidates
+commit. The fourteen patches are device bring-up fixes; several are candidates
 for upstream:
 
 - `hci_qca`: propagate `-EPROBE_DEFER` from `devm_pwrseq_get()`
@@ -142,9 +142,11 @@ for upstream:
 - `pwrseq-qcom-wcn`: optional runtime WLAN rail voltages
 - `pinctrl-sm8250-lpass-lpi`: an SM8350 variant with the third SoundWire TX
   lane on LPI gpio14
-- new `pm8350b-haptics` input driver (see `docs/skipped-haptics.md` in the
-  port's working tree for the register map source)
+- new `pm8350b-haptics` input driver
 - `nxp-nci`: do not latch a hard fault from a cold-mode interrupt
+- `sm8250` machine driver: vote the primary MI2S MCLK
+- `qcom_battmgr`: accept the SM8350 TTF/TTE payload and always complete the
+  request (fixes the 5 s `time_to_full_avg` timeouts and the shutdown delay)
 
 The patches were rebased from `sm8250-7.2.0` to 7.3.0, which needed two changes
 in the remoteproc patch (7.3.0 moved PAS behind the generic `qcom_pas` layer and
