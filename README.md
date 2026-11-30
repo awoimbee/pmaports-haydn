@@ -25,18 +25,15 @@ https://github.com/awoimbee/pmaports-haydn   branch: xiaomi-haydn-testing
 ## Status of the port
 
 Working: display (120 Hz) + touch, Wi-Fi (WCN6851 on PCIe0, associates),
-Bluetooth, audio codec (WCD938x + 2x CS35L41; playback path runs, amp
-power-up still blocked), USB-C, battery/charging (including a clean
-`time_to_full_avg`), thermal, sensors remoteproc (SLPI), GPU, camera flash,
-the A/B slot marked successful on every boot (`qbootctl`), and the PM8350B
-LRA haptics driver.
+Bluetooth, audio codec (WCD938x + 2x CS35L41; the CS35L41 on the tertiary MI2S
+now powers up and the earpiece plays), USB-C, battery/charging (including a
+clean `time_to_full_avg`), thermal, sensors remoteproc (SLPI), GPU, camera
+flash, the A/B slot marked successful on every boot (`qbootctl`), and the
+PM8350B LRA haptics driver.
 
 In progress: NFC (`neard` sees `nfc0`; the SN100 needs firmware-download
-handling), microphone (WCD938x TX SoundWire link), speaker (CS35L41 PUP).
-
-Blocked on missing SM8350 LPASS clock voting (`qcom,audio-ref-clk` in the
-vendor tree), which also blocks the microphone and the speaker amplifier
-power-up.
+handling), microphone (VA / WCD938x TX capture), the second speaker amplifier
+(it clears GLOBAL_EN right after power-up).
 
 Blocked: modem (TrustZone PAS auth), cameras (needs upstream camcc-sm8350 +
 CAMSS SM8350 + sensor drivers).

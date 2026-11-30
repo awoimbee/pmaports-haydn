@@ -3,8 +3,8 @@
 Branch: `xiaomi-haydn-testing` (2 signed commits on top of `main` @ `a11a5c1`)
 
 ```
-fa9019149 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
-b7eb973ed device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+5d6275f90 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
+615693600 device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 ```
 
 Target category: **testing** (`device/testing/device-xiaomi-haydn`).
@@ -133,7 +133,7 @@ board-name keys ath11k looks up for this device.
 ### Kernel notes
 
 The package tracks the postmarketOS SM8250 fork's `7.3.0` branch, pinned by
-commit. The fourteen patches are device bring-up fixes; several are candidates
+commit. The fifteen patches are device bring-up fixes; several are candidates
 for upstream:
 
 - `hci_qca`: propagate `-EPROBE_DEFER` from `devm_pwrseq_get()`
@@ -144,7 +144,9 @@ for upstream:
   lane on LPI gpio14
 - new `pm8350b-haptics` input driver
 - `nxp-nci`: do not latch a hard fault from a cold-mode interrupt
-- `sm8250` machine driver: vote the primary MI2S MCLK
+- `sm8250` machine driver: drive the CS35L41 amplifiers on the tertiary MI2S
+  (they are not on the primary bus) and program their PLL from SCLK
+- `q6afe`: keep the LPASS core hardware-vote client handle so unvotes work
 - `qcom_battmgr`: accept the SM8350 TTF/TTE payload and always complete the
   request (fixes the 5 s `time_to_full_avg` timeouts and the shutdown delay)
 

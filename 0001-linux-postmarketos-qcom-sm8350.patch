@@ -1,4 +1,4 @@
-From fa901914945c05b6db07aa5795ce91dede29b59d Mon Sep 17 00:00:00 2001
+From 5d6275f90e0a68a1024a8446aa60eeb37884ac7b Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 Date: Sun, 29 Nov 2026 22:19:27 +0100
 Subject: [PATCH 1/2] linux-postmarketos-qcom-sm8350: unarchive and update to
@@ -44,12 +44,13 @@ used as-is).
  ...rl-qcom-add-SM8350-LPASS-LPI-variant.patch |  111 +
  ...-input-add-PM8350B-HV-haptics-driver.patch |  531 ++
  ...012-nfc-nxp-nci-cold-mode-hard-fault.patch |   40 +
- ...qcom-sm8250-enable-primary-MI2S-MCLK.patch |   34 +
+ ...oC-qcom-sm8250-tertiary-MI2S-CS35L41.patch |   76 +
  ...-supply-qcom_battmgr-SM8350-payloads.patch |   62 +
- .../linux-postmarketos-qcom-sm8350/APKBUILD   |  123 +
+ ...fe-store-LPASS-hw-vote-client-handle.patch |   78 +
+ .../linux-postmarketos-qcom-sm8350/APKBUILD   |  125 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4270 ++++++++++-------
- .../sm8350-xiaomi-haydn.dts                   | 1813 +++++++
- 18 files changed, 7322 insertions(+), 1876 deletions(-)
+ .../sm8350-xiaomi-haydn.dts                   | 1820 +++++++
+ 19 files changed, 7451 insertions(+), 1876 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
@@ -63,8 +64,9 @@ used as-is).
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0011-input-add-PM8350B-HV-haptics-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0012-nfc-nxp-nci-cold-mode-hard-fault.patch
- create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0014-power-supply-qcom_battmgr-SM8350-payloads.patch
+ create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0015-ASoC-qcom-q6afe-store-LPASS-hw-vote-client-handle.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
  rename device/{archived => testing}/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 (74%)
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
@@ -3043,46 +3045,88 @@ index 000000000..f8acb4232
 + 		if (info->mode == NXP_NCI_MODE_FW)
 + 			nxp_nci_fw_recv_frame(phy->ndev, NULL);
 + 	}
-diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch b/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
+diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch b/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
 new file mode 100644
-index 000000000..57c13e6e3
+index 000000000..97bdbf29c
 --- /dev/null
-+++ b/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
-@@ -0,0 +1,34 @@
-+From fc76bf1431557f077cd0d15455d1b46392a8286c Mon Sep 17 00:00:00 2001
++++ b/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
+@@ -0,0 +1,76 @@
 +From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-+Date: Mon, 30 Nov 2026 10:12:18 +0100
-+Subject: [PATCH] ASoC: qcom: sm8250: enable the primary MI2S master clock
++Subject: [PATCH] ASoC: qcom: sm8250: drive the haydn CS35L41s over tertiary MI2S
++
++The Xiaomi Mi 11i amplifiers are not on the primary MI2S: the stock DT
++routes them through qcom,tert-mi2s-gpios (gpio120 sck, gpio121 data0,
++gpio122 ws, gpio124 data1) and the vendor machine driver uses the
++tertiary TDM backend for them.  Driving the primary bus meant the amps
++never saw SCLK: their PLL stayed unlocked and PUP_DONE never came.
++
++Use the tertiary MI2S link with SD1 (gpio124) as the data line, and tell
++each CS35L41 the real bit-clock rate so its PLL reference is programmed
++instead of keeping the 32.768 kHz reset value.  Both codec DAIs are
++configured, which lets the second amplifier power up as well.
 +
 +---
-+ sound/soc/qcom/sm8250.c | 7 +++++++
-+ 1 file changed, 7 insertions(+)
-+
-+diff --git a/sound/soc/qcom/sm8250.c b/sound/soc/qcom/sm8250.c
-+index e2d48ba7e..aabe8974e 100644
-+--- a/sound/soc/qcom/sm8250.c
-++++ b/sound/soc/qcom/sm8250.c
-+@@ -17,6 +17,7 @@
++diff --git c/sound/soc/qcom/sm8250.c w/sound/soc/qcom/sm8250.c
++index e2d48ba7e..32de48f95 100644
++--- c/sound/soc/qcom/sm8250.c
+++++ w/sound/soc/qcom/sm8250.c
++@@ -15,6 +15,7 @@
++ #include "common.h"
++ #include "usb_offload_utils.h"
 + #include "sdw.h"
+++#include "../codecs/cs35l41.h"
 + 
 + #define MI2S_BCLK_RATE		1536000
-++#define MI2S_MCLK_RATE		12288000
 + #define TDM_BCLK_RATE		12288000
-+ 
-+ static unsigned int tdm_slot_offset[8] = {0, 4, 8, 12, 16, 20, 24, 28};
-+@@ -137,6 +138,12 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
-+ 	switch (cpu_dai->id) {
-+ 	case PRIMARY_MI2S_RX:
-+ 		codec_dai_fmt |= SND_SOC_DAIFMT_NB_NF | SND_SOC_DAIFMT_I2S;
-++		/* The speaker amplifiers need a continuous master clock on the
-++		 * primary MI2S MCLK pin, not just the bit clock that starts
-++		 * with the AFE port. */
-++		snd_soc_dai_set_sysclk(cpu_dai,
-++			Q6AFE_LPASS_CLK_ID_MCLK_1,
-++			MI2S_MCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
-+ 		snd_soc_dai_set_sysclk(cpu_dai,
-+ 			Q6AFE_LPASS_CLK_ID_PRI_MI2S_IBIT,
++@@ -157,7 +158,17 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
++ 			Q6AFE_LPASS_CLK_ID_TER_MI2S_IBIT,
 + 			MI2S_BCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
++ 		snd_soc_dai_set_fmt(cpu_dai, fmt);
++-		snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
+++		for_each_rtd_codec_dais(rtd, j, codec_dai) {
+++			snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
+++			/* The CS35L41 PLL references SCLK and keeps 32.768 kHz
+++			 * as reference unless the machine driver says otherwise. */
+++			snd_soc_dai_set_sysclk(codec_dai, 0, MI2S_BCLK_RATE,
+++					       SNDRV_PCM_STREAM_PLAYBACK);
+++			snd_soc_component_set_sysclk(codec_dai->component,
+++						     CS35L41_CLKID_SCLK, 0,
+++						     MI2S_BCLK_RATE,
+++						     SNDRV_PCM_STREAM_PLAYBACK);
+++		}
++ 		break;
++ 	case QUINARY_MI2S_RX:
++ 		codec_dai_fmt |= SND_SOC_DAIFMT_NB_NF | SND_SOC_DAIFMT_I2S;
++@@ -192,6 +203,14 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
++ 		for_each_rtd_codec_dais(rtd, j, codec_dai) {
++ 			ret = snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
++ 			snd_soc_dai_set_sysclk(codec_dai, 0, TDM_BCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
+++			/* The CS35L41 PLL references SCLK and keeps the 32.768 kHz
+++			 * reset value as its reference frequency unless told
+++			 * otherwise.  Without the real TDM bit-clock rate it never
+++			 * locks and the amplifier never reports PUP_DONE. */
+++			snd_soc_component_set_sysclk(codec_dai->component,
+++						     CS35L41_CLKID_SCLK, 0,
+++						     TDM_BCLK_RATE,
+++						     SNDRV_PCM_STREAM_PLAYBACK);
++ 			if (ret < 0) {
++ 				dev_err(rtd->dev, "TDM fmt err:%d\n", ret);
++ 				return ret;
++@@ -207,6 +226,14 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
++ 		for_each_rtd_codec_dais(rtd, j, codec_dai) {
++ 			ret = snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
++ 			snd_soc_dai_set_sysclk(codec_dai, 0, TDM_BCLK_RATE, SNDRV_PCM_STREAM_PLAYBACK);
+++			/* The CS35L41 PLL references SCLK and keeps the 32.768 kHz
+++			 * reset value as its reference frequency unless told
+++			 * otherwise.  Without the real TDM bit-clock rate it never
+++			 * locks and the amplifier never reports PUP_DONE. */
+++			snd_soc_component_set_sysclk(codec_dai->component,
+++						     CS35L41_CLKID_SCLK, 0,
+++						     TDM_BCLK_RATE,
+++						     SNDRV_PCM_STREAM_PLAYBACK);
++ 			if (ret < 0) {
++ 				dev_err(rtd->dev, "TDM fmt err:%d\n", ret);
++ 				return ret;
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0014-power-supply-qcom_battmgr-SM8350-payloads.patch b/device/testing/linux-postmarketos-qcom-sm8350/0014-power-supply-qcom_battmgr-SM8350-payloads.patch
 new file mode 100644
 index 000000000..f19fb38de
@@ -3151,12 +3195,96 @@ index 000000000..f19fb38de
 + 			}
 + 
 + 			battmgr->error = le32_to_cpu(resp->intval.result);
+diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0015-ASoC-qcom-q6afe-store-LPASS-hw-vote-client-handle.patch b/device/testing/linux-postmarketos-qcom-sm8350/0015-ASoC-qcom-q6afe-store-LPASS-hw-vote-client-handle.patch
+new file mode 100644
+index 000000000..841f17941
+--- /dev/null
++++ b/device/testing/linux-postmarketos-qcom-sm8350/0015-ASoC-qcom-q6afe-store-LPASS-hw-vote-client-handle.patch
+@@ -0,0 +1,78 @@
++From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
++Subject: [PATCH] ASoC: qcom: q6afe: keep the LPASS core hardware-vote client handle
++
++The AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST response payload is the
++client handle returned by the DSP, not an aprv2_ibasic_rsp_result_t.  The
++driver read past the four-byte payload for a status, discarded the handle
++and then sent the unvote request with a zero handle.  The DSP rejects that
++with ADSP_EFAILED (0x1), so every q6afecc macro/dcodec clock unvote fails
++and the votes leak for the lifetime of the boot:
++
++  qcom-q6afe aprsvc:service:4:4: cmd = 0x100f6 returned error = 0x1
++  qcom-q6afe aprsvc:service:4:4: Unknown cmd 0x100f6
++
++Store the handle per hardware block and pass it back on unvote.
++
++---
++diff --git c/sound/soc/qcom/qdsp6/q6afe.c w/sound/soc/qcom/qdsp6/q6afe.c
++index f0ff1350e..e03d62098 100644
++--- c/sound/soc/qcom/qdsp6/q6afe.c
+++++ w/sound/soc/qcom/qdsp6/q6afe.c
++@@ -387,6 +387,8 @@
++ #define AFE_CMD_RESP_NONE	1
++ #define AFE_CLK_TOKEN		1024
++ 
+++#define Q6AFE_LPASS_CORE_HW_VOTE_MAX	8
+++
++ struct q6afe {
++ 	struct apr_device *apr;
++ 	struct device *dev;
++@@ -396,6 +398,7 @@ struct q6afe {
++ 	wait_queue_head_t wait;
++ 	struct list_head port_list;
++ 	spinlock_t port_list_lock;
+++	u32 lpass_core_hw_client_handle[Q6AFE_LPASS_CORE_HW_VOTE_MAX];
++ };
++ 
++ struct afe_port_cmd_device_start {
++@@ -1043,8 +1046,21 @@ static int q6afe_callback(struct apr_device *adev, const struct apr_resp_pkt *da
++ 	}
++ 		break;
++ 	case AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST:
+++		/* The response payload is the client handle returned by the
+++		 * DSP, not a status.  The handle must be passed back on the
+++		 * unvote request, otherwise the DSP rejects it with EFAILED.
+++		 */
+++		if (data->payload_size >= sizeof(u32) &&
+++		    hdr->token < Q6AFE_LPASS_CORE_HW_VOTE_MAX) {
+++			u32 handle;
+++
+++			memcpy(&handle, data->payload, sizeof(handle));
+++			afe->lpass_core_hw_client_handle[hdr->token] =
+++				le32_to_cpu(handle);
+++		}
+++
++ 		afe->result.opcode = hdr->opcode;
++-		afe->result.status = res->status;
+++		afe->result.status = 0;
++ 		wake_up(&afe->wait);
++ 		break;
++ 	default:
++@@ -1953,10 +1969,15 @@ int q6afe_vote_lpass_core_hw(struct device *dev, uint32_t hw_block_id,
++ 
++ 	ret = afe_apr_send_pkt(afe, pkt, NULL,
++ 			       AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST);
++-	if (ret)
+++	if (ret) {
++ 		dev_err(afe->dev, "AFE failed to vote (%d)\n", hw_block_id);
+++		return ret;
+++	}
++ 
++-	return ret;
+++	if (client_handle && hw_block_id < Q6AFE_LPASS_CORE_HW_VOTE_MAX)
+++		*client_handle = afe->lpass_core_hw_client_handle[hw_block_id];
+++
+++	return 0;
++ }
++ EXPORT_SYMBOL(q6afe_vote_lpass_core_hw);
++ 
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
 new file mode 100644
-index 000000000..b85df4beb
+index 000000000..dbc991f44
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,125 @@
 +# Reference: <https://postmarketos.org/vendorkernel>
 +# Kernel config based on: arch/arm64/configs/defconfig
 +maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
@@ -3212,8 +3340,9 @@ index 000000000..b85df4beb
 +	0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
 +	0011-input-add-PM8350B-HV-haptics-driver.patch
 +	0012-nfc-nxp-nci-cold-mode-hard-fault.patch
-+	0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
++	0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
 +	0014-power-supply-qcom_battmgr-SM8350-payloads.patch
++	0015-ASoC-qcom-q6afe-store-LPASS-hw-vote-client-handle.patch
 +"
 +builddir="$srcdir/linux-$_commit"
 +
@@ -3264,7 +3393,7 @@ index 000000000..b85df4beb
 +sha512sums="
 +567e7fbac55be9d3141623a6793d0c96392c6b85256faf511dda38d0a2937789c9a257347c92e9be6ea722ad46ce877f56d27405a17b7ba8f4e07041a344a683  linux-postmarketos-qcom-sm8350-545d0bd620f4e989e39eb81786fa5b5176bdcfdf.tar.gz
 +f9bf455bc4806f250d70196304ee8e05cc2c4412dee0a7766f4de524579e3248d91c887d0585ccd9160ed443395e98e4a568d2de5b8a72ccbd24dc8cd2d2d42c  config-postmarketos-qcom-sm8350.aarch64
-+02d158d0d4932f98329fe13bd36f29fa6c8b71b75070b31755f46a3248906f8f16262f6e387f111a6766ebd6fd9217ce940135ebb2b0af83171c982e21a60014  sm8350-xiaomi-haydn.dts
++ae97067d978556db9e30e24349b13871083f1a5189706755cad78e6674434e583e628e3f700c3eafcc96142ffad0b449dc4c65daafdcca8c9376a5fac54a637a  sm8350-xiaomi-haydn.dts
 +e12c269f15875d3f3dd9901344a4c8266bb43e37263015e45b18b09267865bc551a9fc2756354857c0b5280f86942943ae21435cda93afcc9d7d3a7d64333e38  0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
 +457cb69ecd81456d0fc9f34eb7f0723f386497f09279da51b6e9252a998b739886814eea271b624beb7dabd6b82e413a36a7841828824aac1e47f7930245c3c4  0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
 +305def639e0779dceefde18574cd82202bc587fb22997bffa829f22a231ca685029f30596b3d11e1074049b441e75b97595671d01b82ce85931e431bfa5bc850  0003-soc-qcom-add-SM8350-audio-compatibles.patch
@@ -3277,8 +3406,9 @@ index 000000000..b85df4beb
 +a67630c411796ced90a6009ccdcdbd774d2acf7dbb0801019ded10e478043e91c71d34b64143a5b340b385590eb53109808ad878c8edc35434e96c50ecf66777  0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
 +59f1221c10f9500dd88baf7e47f89d689e32492a4855668ca8f3626029a0728628b2129a9104c30484ef2cfdb6b9b6e3c6a947cbd106c4376d03fb3a181c1f6f  0011-input-add-PM8350B-HV-haptics-driver.patch
 +b3c0770acc2365a98d0a5e3b522a79000895b88d9ef9f2bd4947c998b693491941cf11b7b8000151f2c1445a3ab3521b8eaf61382c8dec750156ace9bfb487d7  0012-nfc-nxp-nci-cold-mode-hard-fault.patch
-+b37796233a684a210644edfefd72ecca0e63a6d948f2ea3cf59c3487e799ec9d95c447b5e3b57e228d836501a81106d82d772120d5b1b2047a658c6defff6375  0013-ASoC-qcom-sm8250-enable-primary-MI2S-MCLK.patch
++1e37c504de949b1aabc5d0d8f5fee0cad61e4a224dff3aa12e0ac560250c7cd812667e604124d06d8981930c9cb2c1e35be1fe59922563ee322499cd18819534  0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
 +7de5e08bd82f74783ba086c3fcffd4a72c530d68f0660711d52d55f57e5c3f69e7763087e6a2862ce53c39cf4061b9116a46b670f4bdddc556fe1a4101681368  0014-power-supply-qcom_battmgr-SM8350-payloads.patch
++e131efd4ff4621fd1f87a54791c6f5f4d200501f624f064d42bdba4e5bab95071ae80ff7874f624a5b3b5046de7172b1deb53cbcd9b074bd6983eb0d26831fef  0015-ASoC-qcom-q6afe-store-LPASS-hw-vote-client-handle.patch
 +"
 diff --git a/device/archived/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64 b/device/testing/linux-postmarketos-qcom-sm8350/config-postmarketos-qcom-sm8350.aarch64
 similarity index 74%
@@ -11966,10 +12096,10 @@ index 235d082cc..ed66e451f 100644
 +CONFIG_IO_URING_BPF_OPS=y
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts b/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
 new file mode 100644
-index 000000000..718af00cf
+index 000000000..a7c710fcb
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/sm8350-xiaomi-haydn.dts
-@@ -0,0 +1,1813 @@
+@@ -0,0 +1,1820 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Xiaomi Mi 11i (haydn) - SM8350 / Snapdragon 888
@@ -12345,8 +12475,9 @@ index 000000000..718af00cf
 +
 +		pm8350c_l6: ldo6 {
 +			regulator-name = "pm8350c_l6";
++			/* CS35L41 VA: fixed 1.8 V (vendor init-voltage 0x1b7740). */
 +			regulator-min-microvolt = <1800000>;
-+			regulator-max-microvolt = <2960000>;
++			regulator-max-microvolt = <1800000>;
 +			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 +		};
 +
@@ -12555,53 +12686,52 @@ index 000000000..718af00cf
 +		bias-pull-up;
 +	};
 +
-+	/* Primary MI2S out to the CS35L41 amps: sck gpio125, data0 gpio126,
-+	 * ws gpio128.  (gpio127 / data1 is not wired.) */
-+	pri_mi2s_active: pri-mi2s-active-state {
-+		mclk-pins {
-+			pins = "gpio123";
-+			function = "pri_mi2s";
-+			drive-strength = <8>;
-+			bias-disable;
-+			output-high;
-+		};
-+
++	/* The CS35L41 amplifiers sit on the tertiary TDM bus, not on the
++	 * primary MI2S: clk gpio120, data0/din gpio121, ws gpio122 and
++	 * data1/dout gpio124 (vendor qcom,tert-mi2s-gpios). */
++	tert_tdm_active: tert-tdm-active-state {
 +		sck-pins {
-+			pins = "gpio125";
-+			function = "mi2s0_sck";
++			pins = "gpio120";
++			function = "mi2s2_sck";
 +			drive-strength = <8>;
 +			bias-disable;
 +			output-high;
 +		};
 +
-+		data-pins {
-+			pins = "gpio126";
-+			function = "mi2s0_data0";
++		din-pins {
++			pins = "gpio121";
++			function = "mi2s2_data0";
 +			drive-strength = <8>;
 +			bias-disable;
-+			output-high;
 +		};
 +
 +		ws-pins {
-+			pins = "gpio128";
-+			function = "mi2s0_ws";
++			pins = "gpio122";
++			function = "mi2s2_ws";
 +			drive-strength = <8>;
 +			bias-disable;
 +			output-high;
++		};
++
++		dout-pins {
++			pins = "gpio124";
++			function = "mi2s2_data1";
++			drive-strength = <8>;
++			bias-disable;
 +		};
 +	};
 +
-+	pri_mi2s_sleep: pri-mi2s-sleep-state {
++	tert_tdm_sleep: tert-tdm-sleep-state {
 +		sck-pins {
-+			pins = "gpio125";
++			pins = "gpio120";
 +			function = "gpio";
 +			drive-strength = <2>;
 +			bias-pull-down;
 +			input-enable;
 +		};
 +
-+		data-pins {
-+			pins = "gpio126";
++		din-pins {
++			pins = "gpio121";
 +			function = "gpio";
 +			drive-strength = <2>;
 +			bias-pull-down;
@@ -12609,7 +12739,15 @@ index 000000000..718af00cf
 +		};
 +
 +		ws-pins {
-+			pins = "gpio128";
++			pins = "gpio122";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-pull-down;
++			input-enable;
++		};
++
++		dout-pins {
++			pins = "gpio124";
 +			function = "gpio";
 +			drive-strength = <2>;
 +			bias-pull-down;
@@ -13170,11 +13308,9 @@ index 000000000..718af00cf
 +		compatible = "qcom,sm8350-sndcard";
 +		model = "Xiaomi Mi 11i";
 +
-+		/* Primary MI2S drives the two CS35L41 speaker amps (gpio125 sck,
-+		 * gpio126 data0, gpio128 ws; only SD0 is wired). */
 +		pinctrl-names = "default", "sleep";
-+		pinctrl-0 = <&pri_mi2s_active>;
-+		pinctrl-1 = <&pri_mi2s_sleep>;
++		pinctrl-0 = <&tert_tdm_active>;
++		pinctrl-1 = <&tert_tdm_sleep>;
 +
 +		audio-routing =
 +			"IN1_HPHL", "HPHL_OUT",
@@ -13273,10 +13409,10 @@ index 000000000..718af00cf
 +		};
 +
 +		speaker-dai-link {
-+			link-name = "MI2S Playback";
++			link-name = "Tertiary MI2S Playback";
 +
 +			cpu {
-+				sound-dai = <&q6afedai PRIMARY_MI2S_RX>;
++				sound-dai = <&q6afedai TERTIARY_MI2S_RX>;
 +			};
 +
 +			platform {
@@ -13461,10 +13597,11 @@ index 000000000..718af00cf
 +};
 +
 +&q6afedai {
-+	dai@16 {
-+		reg = <PRIMARY_MI2S_RX>;
-+		/* Only SD0 is wired; the two CS35L41 take left/right of it. */
-+		qcom,sd-lines = <0>;
++	dai@20 {
++		reg = <TERTIARY_MI2S_RX>;
++		/* SD1 (gpio124) is the data line the two CS35L41
++		 * amplifiers listen on. */
++		qcom,sd-lines = <1>;
 +	};
 +};
 +
