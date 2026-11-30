@@ -1,0 +1,138 @@
+{{Infobox device
+
+<!-- Main -->
+| manufacturer = Xiaomi
+| name         = Mi 11i
+| codename     = xiaomi-haydn
+| model        = M2012K11G
+| image        = File:CHANGE_ME_xiaomi-haydn.jpg
+| imagecaption = Xiaomi Mi 11i running Nura
+| releaseyear  = 2021
+
+| booting = yes
+| packaged = yes
+| category = testing
+
+<!-- Hardware -->
+| chipset = Qualcomm Snapdragon 888 (SM8350)
+| cpu     = 1x 2.84 GHz Cortex-X1, 3x 2.42 GHz Cortex-A78, 4x 1.80 GHz Cortex-A55
+| gpu     = Adreno 660
+| display = 1080 x 2400 AMOLED, 120 Hz, 6.67"
+| storage = 128/256 GB (UFS 3.1)
+| memory  = 8 GB (LPDDR5)
+| architecture = aarch64
+
+<!-- Software -->
+| originalsoftware = Android
+| originalversion  = 11 (MIUI 12)
+| extendedversion  = 13 (MIUI 14)
+
+<!-- Nura -->
+| type          = handset
+| pmoskernel    = 7.3.0
+| whet_dhry     = <!-- fill after running unixbench -->
+| genericdevice =
+| optionalgenericdevice = no
+| devicepackage = {{Device package|device-xiaomi-haydn}}
+| kernelpackage = {{Kernel package|linux-postmarketos-qcom-sm8350}}
+| firmwarepackage =
+
+| supported      = yes
+| prebuiltimages = no
+| boot_internal_storage =
+| bootable_media =
+| changearch =
+
+| initial_MR   = {{MR|CHANGE_ME|pmaports}}
+
+<!-- Features -->
+| status_flashing = Y
+| status_usbnet   = Y
+| status_emmc     = Y
+| status_sdcard   = -
+| status_battery  = N
+| status_screen   = Y
+| status_touch    = Y
+| status_keyboard = -
+| status_touchpad = -
+| status_stylus   = -
+
+| status_3d     = N
+| status_audio  = N
+| status_camera = N
+| status_cameraflash = N
+
+| status_wifi  = N
+| status_bluetooth = N
+| status_gps   = N
+| status_nfc   = N
+| status_calls = N
+| status_sms   = N
+| status_mobiledata = N
+
+| status_fde  =
+| status_otg  = N
+| status_fingerprint = N
+
+| status_accel     = N
+| status_magnet    = N
+| status_light     = N
+| status_proximity = N
+| status_haptics   = N
+}}
+
+== Contributors ==
+* [[User:CHANGE_ME]]
+
+== Users owning this device ==
+{{Device owners}}
+
+== How to enter flash mode ==
+Power the device off, then hold '''Volume Down + Power''' until the fastboot
+screen appears. On some early/engineering boards the side-key flex needs the
+board pressed for the key combination to register.
+
+== Installation ==
+{{warning|Flashing writes the root filesystem to <code>userdata</code>. This
+destroys the Android user data and makes the stock system unbootable until it
+is restored.}}
+
+The bootloader must be unlocked. This port uses the Android header-v3 boot
+format: the kernel goes to <code>boot_a</code>, the DTB + initramfs + cmdline
+to <code>vendor_boot_a</code>, and the rootfs to <code>userdata</code>.
+<code>dtbo_a</code> and <code>vbmeta_a</code> are left untouched.
+
+=== Using pmbootstrap ===
+Follow [[Installation/Using pmbootstrap]]. When asked for the vendor and
+codename, select '''xiaomi''' and '''haydn'''.
+
+<syntaxhighlight lang="shell-session">
+$ pmbootstrap init
+$ pmbootstrap install --password <password>
+$ pmbootstrap flasher flash_kernel      # boot_a
+$ pmbootstrap flasher flash_vendorboot  # vendor_boot_a
+$ pmbootstrap flasher flash_rootfs      # userdata
+$ fastboot reboot
+</syntaxhighlight>
+
+Do not run <code>pmbootstrap flasher flash_vbmeta</code> or
+<code>flash_dtbo</code> on this device.
+
+== Mainline status ==
+The port runs a close-to-mainline 7.3.0 kernel from the Nura SM8250 kernel
+fork. Working today:
+
+* Display: MSM DRM (DPU 7.0 + DSI 5nm) with the Samsung EA8079 panel driver
+  (1080x2400, DSC command mode).
+* Touch: FocalTech FT5652 over SPI11, multitouch evdev, calibrated.
+* USB: peripheral gadget (CDC ACM + NCM), USB networking and SSH.
+* Storage: UFS, full partition table.
+* Buttons, reboot/poweroff via the PMIC.
+
+Not working yet: GPU/3D (needs the a660 zap shader firmware), Wi-Fi/Bluetooth
+(QCA6490 over PCIe), audio (WCD938x + CS35L41), modem/calls/SMS/data,
+battery and charging (pmic-glink), sensors, haptics, NFC.
+
+== See also ==
+{{Special:PrefixIndex/{{FULLPAGENAME}}/}}
+* {{MR|CHANGE_ME|pmaports}} initial merge request
