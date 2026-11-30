@@ -1,6 +1,6 @@
-From 61569360033527af9b2e7320fbbeb10c29ac26b6 Mon Sep 17 00:00:00 2001
+From f6a8c19f0e72d7878ca132b35ca0e5b1c22ea586 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
-Date: Mon, 30 Nov 2026 13:40:12 +0100
+Date: Mon, 30 Nov 2026 15:02:47 +0100
 Subject: [PATCH 0/2] Xiaomi Mi 11i (haydn): new device, kernel 7.3.0
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -55,13 +55,13 @@ Arthur Woimbée (2):
  ...rl-qcom-add-SM8350-LPASS-LPI-variant.patch |  111 +
  ...-input-add-PM8350B-HV-haptics-driver.patch |  531 ++
  ...012-nfc-nxp-nci-cold-mode-hard-fault.patch |   40 +
- ...oC-qcom-sm8250-tertiary-MI2S-CS35L41.patch |   76 +
+ ...oC-qcom-sm8250-tertiary-MI2S-CS35L41.patch |   77 +
  ...-supply-qcom_battmgr-SM8350-payloads.patch |   62 +
  ...fe-store-LPASS-hw-vote-client-handle.patch |   78 +
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |  125 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4270 ++++++++++-------
  .../sm8350-xiaomi-haydn.dts                   | 1820 +++++++
- 25 files changed, 7665 insertions(+), 1876 deletions(-)
+ 25 files changed, 7666 insertions(+), 1876 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/alsa-ucm-conf-xiaomi-haydn/APKBUILD
  create mode 100644 device/testing/alsa-ucm-conf-xiaomi-haydn/HiFi.conf

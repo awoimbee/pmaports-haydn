@@ -1,4 +1,4 @@
-From 5d6275f90e0a68a1024a8446aa60eeb37884ac7b Mon Sep 17 00:00:00 2001
+From 3477009232ded4fb438cfb1b01b2bcae6a6194bf Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 Date: Sun, 29 Nov 2026 22:19:27 +0100
 Subject: [PATCH 1/2] linux-postmarketos-qcom-sm8350: unarchive and update to
@@ -44,13 +44,13 @@ used as-is).
  ...rl-qcom-add-SM8350-LPASS-LPI-variant.patch |  111 +
  ...-input-add-PM8350B-HV-haptics-driver.patch |  531 ++
  ...012-nfc-nxp-nci-cold-mode-hard-fault.patch |   40 +
- ...oC-qcom-sm8250-tertiary-MI2S-CS35L41.patch |   76 +
+ ...oC-qcom-sm8250-tertiary-MI2S-CS35L41.patch |   77 +
  ...-supply-qcom_battmgr-SM8350-payloads.patch |   62 +
  ...fe-store-LPASS-hw-vote-client-handle.patch |   78 +
  .../linux-postmarketos-qcom-sm8350/APKBUILD   |  125 +
  .../config-postmarketos-qcom-sm8350.aarch64   | 4270 ++++++++++-------
  .../sm8350-xiaomi-haydn.dts                   | 1820 +++++++
- 19 files changed, 7451 insertions(+), 1876 deletions(-)
+ 19 files changed, 7452 insertions(+), 1876 deletions(-)
  delete mode 100644 device/archived/linux-postmarketos-qcom-sm8350/APKBUILD
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0001-input-focaltech-fts-add-SPI-touchscreen-driver.patch
  create mode 100644 device/testing/linux-postmarketos-qcom-sm8350/0002-drm-panel-add-Samsung-EA8079-DSC-panel.patch
@@ -3047,10 +3047,10 @@ index 000000000..f8acb4232
 + 	}
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch b/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
 new file mode 100644
-index 000000000..97bdbf29c
+index 000000000..54cf5a361
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,77 @@
 +From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
 +Subject: [PATCH] ASoC: qcom: sm8250: drive the haydn CS35L41s over tertiary MI2S
 +
@@ -3062,8 +3062,9 @@ index 000000000..97bdbf29c
 +
 +Use the tertiary MI2S link with SD1 (gpio124) as the data line, and tell
 +each CS35L41 the real bit-clock rate so its PLL reference is programmed
-+instead of keeping the 32.768 kHz reset value.  Both codec DAIs are
-+configured, which lets the second amplifier power up as well.
++instead of keeping the 32.768 kHz reset value.  Configure both codec DAIs
++and map the first amplifier to the left channel and the second one to the
++right channel (each CS35L41 is mono).
 +
 +---
 +diff --git c/sound/soc/qcom/sm8250.c w/sound/soc/qcom/sm8250.c
@@ -3281,7 +3282,7 @@ index 000000000..841f17941
 + 
 diff --git a/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
 new file mode 100644
-index 000000000..dbc991f44
+index 000000000..5912c9ccf
 --- /dev/null
 +++ b/device/testing/linux-postmarketos-qcom-sm8350/APKBUILD
 @@ -0,0 +1,125 @@
@@ -3406,7 +3407,7 @@ index 000000000..dbc991f44
 +a67630c411796ced90a6009ccdcdbd774d2acf7dbb0801019ded10e478043e91c71d34b64143a5b340b385590eb53109808ad878c8edc35434e96c50ecf66777  0010-pinctrl-qcom-add-SM8350-LPASS-LPI-variant.patch
 +59f1221c10f9500dd88baf7e47f89d689e32492a4855668ca8f3626029a0728628b2129a9104c30484ef2cfdb6b9b6e3c6a947cbd106c4376d03fb3a181c1f6f  0011-input-add-PM8350B-HV-haptics-driver.patch
 +b3c0770acc2365a98d0a5e3b522a79000895b88d9ef9f2bd4947c998b693491941cf11b7b8000151f2c1445a3ab3521b8eaf61382c8dec750156ace9bfb487d7  0012-nfc-nxp-nci-cold-mode-hard-fault.patch
-+1e37c504de949b1aabc5d0d8f5fee0cad61e4a224dff3aa12e0ac560250c7cd812667e604124d06d8981930c9cb2c1e35be1fe59922563ee322499cd18819534  0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
++f3d4f3bd6ea4248ba6a0c44d7379abe3ddd5d0490ebe5151add1ee4f16d52f12f2c4301f692b2365da354599ca88856a0beb62bdc072fa35cd9010be5d522bc5  0013-ASoC-qcom-sm8250-tertiary-MI2S-CS35L41.patch
 +7de5e08bd82f74783ba086c3fcffd4a72c530d68f0660711d52d55f57e5c3f69e7763087e6a2862ce53c39cf4061b9116a46b670f4bdddc556fe1a4101681368  0014-power-supply-qcom_battmgr-SM8350-payloads.patch
 +e131efd4ff4621fd1f87a54791c6f5f4d200501f624f064d42bdba4e5bab95071ae80ff7874f624a5b3b5046de7172b1deb53cbcd9b074bd6983eb0d26831fef  0015-ASoC-qcom-q6afe-store-LPASS-hw-vote-client-handle.patch
 +"

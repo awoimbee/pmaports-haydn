@@ -3,8 +3,8 @@
 Branch: `xiaomi-haydn-testing` (2 signed commits on top of `main` @ `a11a5c1`)
 
 ```
-5d6275f90 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
-615693600 device-xiaomi-haydn: new device (Xiaomi Mi 11i)
+347700923 linux-postmarketos-qcom-sm8350: unarchive and update to 7.3.0
+f6a8c19f0 device-xiaomi-haydn: new device (Xiaomi Mi 11i)
 ```
 
 Target category: **testing** (`device/testing/device-xiaomi-haydn`).
