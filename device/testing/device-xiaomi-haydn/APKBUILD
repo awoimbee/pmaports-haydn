@@ -11,6 +11,7 @@ options="!check !archcheck"
 depends="
 	alsa-ucm-conf-xiaomi-haydn
 	android-tools-mkbootimg
+	hexagonrpcd-conf-xiaomi-haydn
 	linux-postmarketos-qcom-sm8350
 	neard
 	postmarketos-base

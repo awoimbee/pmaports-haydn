@@ -1,0 +1,59 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
+pkgname=hexagonrpcd-conf-xiaomi-haydn
+pkgver=1
+pkgrel=0
+pkgdesc="HexagonFS configuration for the Xiaomi Mi 11i sensors (SLPI)"
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	hexagonrpcd
+	hexagonrpcd-systemd
+	hexagonrpcd-udev
+	iio-sensor-proxy
+"
+source="
+	hexagonrpcd-sdsp.conf
+	10-fw-dir.conf
+"
+
+build() {
+	:
+}
+
+package() {
+	install -Dm644 "$srcdir"/hexagonrpcd-sdsp.conf \
+		"$pkgdir"/usr/share/hexagonrpcd/hexagonrpcd-sdsp.conf
+	install -Dm644 "$srcdir"/10-fw-dir.conf \
+		"$pkgdir"/etc/systemd/system/hexagonrpcd-sdsp.service.d/10-fw-dir.conf
+
+	# The sensor registry configuration that ships on the device
+	# (vendor/etc/sensors/sns_reg_config) reads these /sys/devices/soc0
+	# attributes while the DSP builds its registry.  Mainline only
+	# exposes family/machine/revision/soc_id, so serve the values as
+	# plain files through HexagonFS.
+	socdir="$pkgdir"/usr/share/qcom/sm8350/xiaomi/haydn/socinfo
+	install -d "$socdir"
+	printf 'Snapdragon\n'      > "$socdir"/family
+	printf 'Xiaomi Mi 11i\n'   > "$socdir"/machine
+	printf '2.1\n'             > "$socdir"/revision
+	printf '415\n'             > "$socdir"/soc_id
+	printf 'MTP\n'             > "$socdir"/hw_platform
+	printf '0\n'               > "$socdir"/platform_subtype
+	printf '0\n'               > "$socdir"/platform_subtype_id
+	printf '0\n'               > "$socdir"/platform_version
+	chmod 644 "$socdir"/*
+
+	# The sensors are useless without the vendor registry/config files,
+	# but the daemon should still be wired up on install.
+	install -d "$pkgdir"/etc/systemd/system/multi-user.target.wants
+	ln -sf /usr/lib/systemd/system/hexagonrpcd-sdsp.service \
+		"$pkgdir"/etc/systemd/system/multi-user.target.wants/hexagonrpcd-sdsp.service
+}
+
+sha512sums="
+ac2ea943d6de6bd133d3afc68ef9f8df9117390d1226c0de844cc22a9196827c1fa27a9f6bf174453c46d31ba5bf56a6de2b54d4507cc2fd00c340b5900159be  hexagonrpcd-sdsp.conf
+79c194cea7da8169b7f2374d1bd558d71ee450d90cbd0cbb5a4104cca0ca495bed63048b49ac99c68a56ef94c4943a76ddb08b24c20ce7a0002c9931476dcd0c  10-fw-dir.conf
+"
