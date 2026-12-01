@@ -868,3 +868,40 @@ interface).  The accelerometer mount matrix is not tuned yet.
 New package: `hexagonrpcd-conf-xiaomi-haydn` (config, `-R` drop-in,
 socinfo values, service enable); `device-xiaomi-haydn` depends on it.
 The vendor `sensors/` files remain local (never published).
+
+## 2026-12-01 (later) - camera SoC plumbing (camcc + CCI)
+
+Backported the still-pending SM8350 camera clock controller series
+(Vladimir Zapolskiy, v2 2026-11-07) and the CCI/camera-MCLK DT series
+(v1 2026-11-04) as kernel patches 0016-0022, and enabled `cci0`/`cci1`
+in the board DTS.  `CONFIG_SM_CAMCC_8350=y`.
+
+After a clean reboot the hardware probes:
+
+```
+# clk_summary
+cam_cc_cci_0_clk_src ... cci@ac4f000
+cam_cc_cci_1_clk_src ... cci@ac50000
+cam_cc_camnoc_axi_clk ... cci@ac4f000, cci@ac50000
+
+# i2cdetect -l
+i2c-3  i2c  Qualcomm-CCI  I2C adapter
+i2c-4  i2c  Qualcomm-CCI  I2C adapter
+i2c-5  i2c  Qualcomm-CCI  I2C adapter
+i2c-6  i2c  Qualcomm-CCI  I2C adapter
+```
+
+`platform:ac4f000.cci` and `ac50000.cci` are bound to `i2c-qcom-cci`.
+A scan of all four CCI buses is empty: the sensors are unpowered (the
+PM8008 camera LDOs are not described in the mainline DTS) and their
+reset/MCLK lines are not configured.  From the vendor DTBO (dtbo index 1)
+the four modules are on CCI0 (two per bus), reset GPIOs 16/17/106/117 and
+MCLK GPIOs 100..103; the rails come from pm8008i L1..L7 plus PM8350C BOB.
+
+Still missing for a usable camera: CAMSS resource tables for SM8350
+(Spectra 580: 6 CSIPHY, 3 CSID + 2 lite, 3 VFE + 2 lite; the SM8250
+VFE-480/CSID-gen2 code is the closest), a mainline driver for each sensor,
+and the mainline V4L2 DT description.
+
+Sensors and audio were re-checked after this kernel: accelerometer, gyro,
+light and the PulseAudio card/sink all still work.

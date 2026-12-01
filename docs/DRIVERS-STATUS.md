@@ -29,9 +29,10 @@ Kernel patches added to the package in this session:
 | `0009-ath11k-support-WCN6851-class-WCN6855-hw1.x.patch` | accept SOC hw version major 1 as WCN6855 HW20 and set `num_vdevs = 3` for the original firmware |
 
 **Working: 1, 2, 3, 4, 5, 7 (remoteproc), 10, and the camera flash.** Partially:
-6 (IPA up, modem blocked at TrustZone PAS auth), 9 (NFC driver bound, `nfc0`
-registered, needs userspace). Skipped: 8 (haptics), cameras (needs upstream
-CAMSS/camcc/sensor drivers - see `docs/skipped-camera.md`).
+6 (IPA up, modem blocked at TrustZone PAS auth), 7 (SLPI sensors stream), 9
+(NFC driver bound, `nfc0` registered, needs userspace). Skipped: 8 (haptics —
+done, see below), cameras (SoC clocks and CCI now probe, CAMSS and sensor
+drivers missing - see `docs/skipped-camera.md`).
 
 ### Kernel version
 
@@ -589,10 +590,13 @@ Verified objectively with a laptop webcam: island-region mean 61.8 / max 171
 with the LED off, 183..195 / max 255 (63k..76k saturated pixels) while the
 torch was on, 51.3 / max 143 after switching it off.
 
-**Cameras are blocked** and are not a device-tree job: mainline has no
-`camcc-sm8350` clock driver, no CAMSS resource tables for SM8350,
-`sm8350.dtsi` has no `camss`/`cci`/`camcc` nodes at all, and there are no
-mainline drivers for the sensor parts. Details and the required upstream work:
+**Cameras are still not working**, but the SoC plumbing now probes:
+`camcc-sm8350` is backported (patches 0016–0019, pending upstream) and both
+CCI controllers are up (patches 0020–0022), giving four `Qualcomm-CCI` I2C
+adapters (`i2c-3`…`i2c-6`) and the camera clock tree.  A bus scan finds no
+sensor yet: their rails (PM8008 LDOs) and MCLK/reset lines are not described
+in the mainline DTS.  CAMSS resource tables for SM8350 and mainline sensor
+drivers still do not exist.  Details and next steps:
 `docs/skipped-camera.md`.
 
 **IR and FM** remain out of scope per the plan.

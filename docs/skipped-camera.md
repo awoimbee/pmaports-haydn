@@ -1,10 +1,13 @@
-# Cameras — blocked, needs upstream work
+# Cameras — SoC plumbing in progress, no sensor yet
 
-Status: **not working, not feasible as a DT/patch job.** Camera flash *is* done
-(see the bottom of this file and `DRIVERS-STATUS.md`).
+Status: **not working.** Camera flash *is* done (see the bottom of this file
+and `DRIVERS-STATUS.md`).
 
-This is the one item in `docs/DRIVERS-PLAN.md` that cannot be closed from this
-tree; it needs new upstream drivers before a device tree can even be written.
+The SoC side is being brought up now: the `camcc-sm8350` clock driver, the two
+CCI controllers and the camera MCLK pin states are backported as kernel
+patches `0016`–`0022` (from Vladimir Zapolskiy's November 2026 series), and
+`cci0`/`cci1` are enabled in the board DTS.  CAMSS resource tables for SM8350
+and the sensor drivers are still missing.
 
 ## The hardware
 
@@ -23,31 +26,27 @@ From the stock DT (`dump/dt/live.dts`) the phone has four camera slots:
 
 ## What is missing in mainline 7.3.0
 
-| requirement | state upstream |
+| requirement | state |
 |---|---|
-| `camcc-sm8350` clock driver | **does not exist** (`drivers/clk/qcom/` has camcc-sm8250, sm8450, sm8550, sm8650, … but no sm8350/lahaina) |
+| `camcc-sm8350` clock driver | **backported** (patches 0016–0019, pending upstream) |
+| CCI nodes and camera MCLK pinctrl in `sm8350.dtsi` | **backported** (patches 0020–0022, pending upstream) |
 | CAMSS resources for SM8350 | **does not exist** — `camss.c` matches msm8916 … sm8250, sm8550, sm8650, x1e80100; SM8350 is absent, so there is no CSIPHY/CSID/VFE description for it |
-| `camss`, `cci`, `camcc` nodes in `sm8350.dtsi` | **absent** — the SoC dtsi has no camera nodes at all |
 | sensor drivers | mainline has none for the parts in this phone (no HM2/OV13B10/… driver exists; the vendor stack is `qcom,cam-sensor` + a closed module list) |
 | actuator / EEPROM / OIS | vendor-only `qcom,cam-actuator`, `qcom,cam-eeprom`, `qcom,cam-ois` bindings; mainline expects the V4L2 `video-interfaces` model with `dw9714`/`ak7375`-style drivers |
 
 ## Why it is not a weekend job
 
-Even with a perfect device tree, the stack would not probe: the clock
-controller is what gates the CSIPHY/CSID/VFE blocks, and CAMSS has no resource
-tables for this SoC (register offsets, IRQ maps, VFE version). Concretely:
+Even with a perfect device tree, the stack would not probe: CAMSS has no
+resource tables for this SoC (register offsets, IRQ maps, VFE version) and
+the sensors have no mainline drivers. Concretely:
 
-1. a `camcc-sm8350` driver — the SM8250 one is ~1400 lines of clock tables and
-   GDSCs; SM8350 needs its own frequencies/branches,
-2. CAMSS support for SM8350 — CSIPHY/CSID/VFE resource tables, VFE 6.8x
-   register programming, plus the power-domain plumbing,
-3. V4L2 subdev drivers for each sensor (typically 500–1500 lines each), and
-4. a full DT rewrite into the mainline camera binding (the vendor bindings use
+1. CAMSS support for SM8350 — CSIPHY/CSID/VFE resource tables (the vendor DT
+   shows 6 CSIPHY, 3 CSID + 2 lite, 3 VFE + 2 lite, Spectra 580, so the
+   SM8250 VFE-480 / CSID-gen2 paths are the closest starting point),
+2. V4L2 subdev drivers for each sensor (typically 500–1500 lines each), and
+3. a full DT rewrite into the mainline camera binding (the vendor bindings use
    `qcom,cam-sensor` with regulator lists and CCI masters, which mainline does
    not model).
-
-That is weeks of driver work, and it belongs upstream rather than in a pmaports
-package.
 
 ## Camera flash — done
 
