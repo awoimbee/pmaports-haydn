@@ -24,6 +24,22 @@ From the stock DT (`dump/dt/live.dts`) the phone has four camera slots:
   ("lahaina" is SM8350) with its own GDSC set (bps, ife_0/1/2, ipe_0, sbi,
   titan_top)
 
+### Sensor modules
+
+The LineageOS device tree lists the module blobs, which identify the parts:
+
+| module | sensor | mainline driver (7.3) |
+|---|---|---|
+| wide (Mi 11i / K40 Pro+) | Samsung **S5KHM2** (108 MP) | none |
+| wide (K40 Pro) | Sony **IMX686** (64 MP) | none |
+| ultra wide | Sony **IMX355** (8 MP) | `imx355.c` (DT probing + regulators) |
+| macro | Samsung **S5K5E9YX04** (5 MP) | none |
+| front | Samsung **S5K3T2** (20 MP) | none |
+
+Our board (`haydnpro`) is the S5KHM2 variant.  The IMX355 is therefore the
+only module that could be brought up with an existing mainline driver, once
+CAMSS works — it still needs the PM8008 rails and the CAMSS pipeline.
+
 ## What is missing in mainline 7.3.0
 
 | requirement | state |
@@ -47,6 +63,20 @@ the sensors have no mainline drivers. Concretely:
 3. a full DT rewrite into the mainline camera binding (the vendor bindings use
    `qcom,cam-sensor` with regulator lists and CCI masters, which mainline does
    not model).
+
+## Next steps
+
+1. Describe the PM8008 camera LDOs and the sensor reset/MCLK lines in the
+   board DTS (the vendor DTBO entry selected by `dtbo_idx=1` has the full
+   map: four modules on CCI0, reset GPIOs 16/17/106/117, MCLK GPIOs 100..103).
+   That is enough to power a module and read its chip ID over the CCI bus.
+2. Add CAMSS resource tables for SM8350.  The vendor hardware is Spectra 580
+   (6 CSIPHY, 3 CSID + 2 lite, 3 VFE + 2 lite); the existing SM8250 VFE-480
+   and CSID-gen2 code is the closest starting point, and the vendor register
+   offsets are in `dump/dt/live.dts`.
+3. Write/port a sensor driver.  IMX355 already exists in mainline and is the
+   ultra-wide module, so it is the cheapest first camera; S5KHM2/S5K5E9/S5K3T2
+   need new drivers.
 
 ## Camera flash — done
 
