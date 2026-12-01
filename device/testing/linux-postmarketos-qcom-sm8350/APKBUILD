@@ -4,7 +4,7 @@ maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
 _flavor="postmarketos-qcom-sm8350"
 pkgname=linux-$_flavor
 pkgver=7.3.0
-pkgrel=0
+pkgrel=1
 pkgdesc="Mainline kernel fork for SM8350"
 arch="aarch64"
 _carch="arm64"
@@ -57,6 +57,8 @@ _config="config-$_flavor.$arch"
 #   0013  sm8250 machine driver: both CS35L41 on tertiary MI2S
 #   0014  qcom_battmgr: SM8350 firmware replies
 #   0015  q6afe: LPASS core hardware vote client handle
+#   0016-0022  SM8350 camera: CAMCC driver, CCI and camera MCLK pinctrl
+#          (pending on the lists, see docs/skipped-camera.md)
 #
 # Workarounds to rework before upstreaming:
 #   0006  wcd938x: longer SoundWire TX attach wait (blocks the card probe)
@@ -86,6 +88,13 @@ source="
 	0013-ASoC-qcom-sm8250-set-up-both-CS35L41-amplifiers-on-t.patch
 	0014-power-supply-qcom_battmgr-handle-the-SM8350-firmware.patch
 	0015-ASoC-qcom-q6afe-keep-the-LPASS-core-hardware-vote-cl.patch
+	0016-dt-bindings-clock-qcom-Add-SM8350-camera-clock-contr.patch
+	0017-clk-qcom-clk-alpha-pll-Add-Lucid-5LPE-PLL-type.patch
+	0018-clk-qcom-Add-SM8350-camera-clock-controller-driver.patch
+	0019-arm64-dts-qcom-sm8350-Add-camera-clock-controller.patch
+	0020-dt-bindings-i2c-qcom-cci-Document-SM8350-compatible.patch
+	0021-arm64-dts-qcom-sm8350-Add-CCI-device-tree-nodes.patch
+	0022-arm64-dts-qcom-sm8350-Add-camera-MCLK-pinctrl-states.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -133,8 +142,8 @@ package() {
 
 sha512sums="
 567e7fbac55be9d3141623a6793d0c96392c6b85256faf511dda38d0a2937789c9a257347c92e9be6ea722ad46ce877f56d27405a17b7ba8f4e07041a344a683  linux-postmarketos-qcom-sm8350-545d0bd620f4e989e39eb81786fa5b5176bdcfdf.tar.gz
-25ed7dcf2dbac34e622a469a2e1cbf2d1a6bea0925d62f6efd48864515110c163b80c7aac847a94707c811f5223c3b3f1b05a8cd5bd01b01c82e27c6ae701f39  config-postmarketos-qcom-sm8350.aarch64
-b15044a76476f24a4e27b6a7c1de585a701990252b604f25b57b508e52495b0944b44ff58ad56a4dbe90521e789f541ef2bd3d0e4103d13cead2f134890de202  sm8350-xiaomi-haydn.dts
+d0079d8c4bbe68e5c872ed45d8d85242d6a2730450591020993c22a63adc1d049a6b4ffd17856b8c1d2c91257178d5c1b9cbd820403810a38c98ec63ec501336  config-postmarketos-qcom-sm8350.aarch64
+917d5ffd11b36052a6fadac856ed289db4558cc429f1fe6c57101876e63502538ad217d48e0dd17b4560a2b16489280e41e2e8d6090d56e176a0c59dc290fc16  sm8350-xiaomi-haydn.dts
 1d1c79211d42a29279521260307cd85ea72831cb2b8642d613f8e38be6e335a4f13457def7191f9228228849cba1b5650ce2d134524f10d692ba48d0c403eb61  0001-Input-add-FocalTech-FT5x06-family-SPI-touchscreen-dr.patch
 7128ded881c28df641a24ccd2f76cef8b7c8395c76980a7820fe9e1f0bc0040f420b98659397844db13701b27bf903dadcd84aa4690c87de7a922b24480f19e1  0002-drm-panel-add-Samsung-EA8079-DSC-command-mode-panel.patch
 5ec171296294fdeb851b5657e4cd51a5982b8a651689e1bed2612270a18792c5c9f5fa599b0852cac788e94ed55aec20ff068eb021de9d954dd6554c2f34f529  0003-pinctrl-qcom-sm8250-lpass-lpi-add-SM8350-support.patch
@@ -150,4 +159,11 @@ fca383e127f56550b3afdfaaf712b794c4587357d7bebec0af0d6d77b4dcab41ecfe3fb52ad47697
 e84bdd890b6621a4c694709b3244edfb4af4c7dcbb9f943d38cba45ec8fb232c039fb604b657230166bdac71510510d56d3e212b73347b2e7e02ef1e2f4032bd  0013-ASoC-qcom-sm8250-set-up-both-CS35L41-amplifiers-on-t.patch
 b7bc12efd9466cb6e36048969305a97f884d4c351a21891c53727c0106e40a08037aa99cd8ce7a8bb696402241fc16119c8c60677ce9ddab84c88d005fbc86a0  0014-power-supply-qcom_battmgr-handle-the-SM8350-firmware.patch
 02975d354f985b417eac92869be8d2a0a7c8f84c6945a3b08a1ce031d1a819ec4fbfcac1dc8de2f80fd83b3cbf961eae623a4e6fbcddd2b93f2aef448b43113a  0015-ASoC-qcom-q6afe-keep-the-LPASS-core-hardware-vote-cl.patch
+042bf26d91a2b5bb62c99c4efc4915f91a7b6c0e60a71b02819cab601301672aabf41e6a69a44e705378713ca133be8c87e3ab1dc07078df0c5f885b788efef6  0016-dt-bindings-clock-qcom-Add-SM8350-camera-clock-contr.patch
+a3e4fe878d341420c28e0ccf03980b9ba6f4473a6e0b6787a8961e8bfcf7dc0a4b4105ed383e2d7e486f0945ca0df1b68744c42b24a96373421362a7896cd7f8  0017-clk-qcom-clk-alpha-pll-Add-Lucid-5LPE-PLL-type.patch
+98097c43c61e993cae9568305f06138c65f77efc65f83e1507cb273c1462a56b8ecda0434bb2012d5c06f1c549c439adf30050b57ed859e49732d24a5c40b880  0018-clk-qcom-Add-SM8350-camera-clock-controller-driver.patch
+f760da8b91807646a01b63d1d716bf19d10fe8dd52ca96b40619ccca058815e07d5e526910036dfce21daec1fbcd2a9b15b2541cd0879c32f773de451280b082  0019-arm64-dts-qcom-sm8350-Add-camera-clock-controller.patch
+fd468c35ea3d86a3887af1f9339f1ee10a485a4fdd9fed63d493056e6008086926b3e4894ea8085b0a090c9b396654c1beeb3b014fc0724890c1c9db5a538bf9  0020-dt-bindings-i2c-qcom-cci-Document-SM8350-compatible.patch
+fc60f4cf5ffd02b3d27ce2c0104a83e8a79e48756d7f0cf4d8b97d0e24bf0acd74f163e8d3277858fe36cdd77b5393728ec25674834b83e4961179ceb5ff7cb6  0021-arm64-dts-qcom-sm8350-Add-CCI-device-tree-nodes.patch
+35a5a4d458226e6df41f29f94720f15667cdaee7ab3e90579b60c37b601e5a771ea22a6dc54db30099cf09c4e0fe34347596feda45f91df57bf98fb45a550668  0022-arm64-dts-qcom-sm8350-Add-camera-MCLK-pinctrl-states.patch
 "

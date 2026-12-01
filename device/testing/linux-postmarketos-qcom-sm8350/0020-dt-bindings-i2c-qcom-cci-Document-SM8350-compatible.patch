@@ -1,0 +1,36 @@
+From 46577d3dca4f8d8d53efded6e2453d034620c872 Mon Sep 17 00:00:00 2001
+From: Vladimir Zapolskiy <vz@kernel.org>
+Date: Thu, 5 Nov 2026 01:05:27 +0200
+Subject: [PATCH 20/22] dt-bindings: i2c: qcom-cci: Document SM8350 compatible
+
+Add Qualcomm SM8350 SoC compatible to the CCI device tree bindings,
+SM8350 CCI is compatible with CCI v2 found on MSM8996.
+
+Signed-off-by: Vladimir Zapolskiy <vz@kernel.org>
+---
+ Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml b/Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml
+index 1e8def25e..63083e0bd 100644
+--- a/Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml
++++ b/Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml
+@@ -40,6 +40,7 @@ properties:
+               - qcom,sm6150-cci
+               - qcom,sm6350-cci
+               - qcom,sm8250-cci
++              - qcom,sm8350-cci
+               - qcom,sm8450-cci
+               - qcom,sm8550-cci
+               - qcom,sm8650-cci
+@@ -219,6 +220,7 @@ allOf:
+             enum:
+               - qcom,sc7280-cci
+               - qcom,sm8250-cci
++              - qcom,sm8350-cci
+               - qcom,sm8450-cci
+     then:
+       properties:
+-- 
+2.56.0
+

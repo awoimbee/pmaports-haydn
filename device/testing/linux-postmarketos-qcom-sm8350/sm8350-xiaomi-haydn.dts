@@ -1829,3 +1829,21 @@
 		qcom,brake-disable;
 	};
 };
+
+/*
+ * ---------------------------------------------------------------------------
+ * Camera
+ *
+ * The camera clock controller and the two CCI controllers are enabled so
+ * that the camera I2C buses are usable.  CAMSS itself and the sensor
+ * drivers are not wired up yet; this is the plumbing needed to probe the
+ * sensors on CCI0/CCI1.
+ * ---------------------------------------------------------------------------
+ */
+&cci0 {
+	status = "okay";
+};
+
+&cci1 {
+	status = "okay";
+};

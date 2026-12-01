@@ -1,0 +1,45 @@
+From 0b08932e226087191b64bfdce8b6eff9dec84c6d Mon Sep 17 00:00:00 2001
+From: Vladimir Zapolskiy <vz@kernel.org>
+Date: Sat, 7 Nov 2026 19:36:21 +0200
+Subject: [PATCH 19/22] arm64: dts: qcom: sm8350: Add camera clock controller
+
+Add the camera clock controller device tree node to SM8350 SoC dtsi.
+
+The camera clock controller PLLs are powered by MX rail, CAM_CC_PLL0
+runs at 1200MHz, which requires SVS_L1 level of MX, while all other
+camera clock controller PLLs can run at SVS level of MX or lower.
+
+Signed-off-by: Vladimir Zapolskiy <vz@kernel.org>
+---
+ arch/arm64/boot/dts/qcom/sm8350.dtsi | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8350.dtsi b/arch/arm64/boot/dts/qcom/sm8350.dtsi
+index 32b47f5ec..a7ca1f7ee 100644
+--- a/arch/arm64/boot/dts/qcom/sm8350.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8350.dtsi
+@@ -2832,6 +2832,21 @@ videocc: clock-controller@abf0000 {
+ 			#power-domain-cells = <1>;
+ 		};
+ 
++		camcc: clock-controller@ad00000 {
++			compatible = "qcom,sm8350-camcc";
++			reg = <0 0x0ad00000 0 0x10000>;
++			clocks = <&rpmhcc RPMH_CXO_CLK>,
++				 <&rpmhcc RPMH_CXO_CLK_A>,
++				 <&sleep_clk>;
++			power-domains = <&rpmhpd RPMHPD_MMCX>,
++					<&rpmhpd RPMHPD_MX>;
++			required-opps = <&rpmhpd_opp_low_svs>,
++					<&rpmhpd_opp_svs_l1>;
++			#clock-cells = <1>;
++			#reset-cells = <1>;
++			#power-domain-cells = <1>;
++		};
++
+ 		mdss: display-subsystem@ae00000 {
+ 			compatible = "qcom,sm8350-mdss";
+ 			reg = <0 0x0ae00000 0 0x1000>;
+-- 
+2.56.0
+
