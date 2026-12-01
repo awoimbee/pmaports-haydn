@@ -1,60 +1,105 @@
-# Sensors (SLPI / fastrpc) — bring-up plan
+# Sensors (SLPI / fastrpc) — working setup
 
-The sensors are LSM6DST (accelerometer + gyro), TCS3408 (ALS), SX932X (SAR),
-VL53L1 (ToF) and BU27030 (ALS), all behind the **SLPI** (`remoteproc2`,
-`/dev/fastrpc-sdsp`).  The Android sensor service runs inside the SLPI; the
-AP talks to it through `libssc` over FastRPC.
+The sensors are LSM6DST (accelerometer + gyro), TCS3408/TCS3701 (ALS +
+proximity), SX932X (SAR), VL53L1 (ToF), BU27030 (ALS) and BU52053 (hall),
+all behind the **SLPI** (`remoteproc2`, `/dev/fastrpc-sdsp`).  The sensor
+service runs inside the SLPI firmware; the AP talks to it through `libssc`
+over QRTR and serves the DSP's configuration/registry files through
+`hexagonrpcd`.
+
+Verified working (2026-12-01): accelerometer, gyroscope and ambient light
+report live values; `iio-sensor-proxy` exposes `HasAccelerometer` and
+`HasAmbientLight`.
 
 ## Stack
-
-Packages (Alpine community, on systemd use the `-systemd` subpackages):
 
 ```
 hexagonrpcd hexagonrpcd-systemd hexagonrpcd-udev iio-sensor-proxy
 ```
 
-* `hexagonrpcd-sdsp.service` runs
-  `hexagonrpcd -f /dev/fastrpc-sdsp -d sdsp -s` as the `fastrpc` user.
-* It needs `/usr/share/hexagonrpcd/hexagonrpcd-sdsp.conf` pointing at the
-  HexagonFS directory (`hexagonrpcd_fw_dir=...`).
-* `hexagonrpcd-udev` owns `/dev/fastrpc-*` for that user.
+`hexagonrpcd-sdsp.service` runs
+`hexagonrpcd -f /dev/fastrpc-sdsp -d sdsp -s -R /usr/share/qcom/sm8350/xiaomi/haydn/`
+as user `fastrpc`.  `hexagonrpcd-udev` owns `/dev/fastrpc-*` for that user.
 
-## HexagonFS files (proprietary, from the dump — not in pmaports)
+The pmaports package `hexagonrpcd-conf-xiaomi-haydn` installs the config,
+the systemd drop-in (for `-R`), the `socinfo` values and enables the
+service.  It is a dependency of `device-xiaomi-haydn`.
 
-Extract from `dump/firmware/vendor-etc.tar.gz`:
+## HexagonFS layout (flat, not Android-shaped)
 
-```
-vendor/etc/sensors/config/*.json      -> <fw_dir>/sensors/config/
-vendor/etc/sensors/sns_reg_config     -> <fw_dir>/sensors/sns_reg_config
-```
+`hexagonrpcd` maps a **flat** tree under `-R`; it does not accept an
+Android-shaped tree (`vendor/etc/...`, `mnt/vendor/persist/...`):
 
-and (if present on the device) the SDSP RPC shell/libs:
-
-```
-vendor/dsp/sdsp/                      -> <fw_dir>/dsp/sdsp/
-```
-
-`images/pmos/haydn-hexagonfs.tar.gz` already contains the two sensor
-directories.  Install with:
+| serve at (`-R` root) | copy from (device) |
+|---|---|
+| `sensors/config/` | `/vendor/etc/sensors/config/` |
+| `sensors/registry/` | `/mnt/vendor/persist/sensors/registry/registry/` (contents) |
+| `sensors/sns_reg.conf` | `/vendor/etc/sensors/sns_reg_config` |
+| `socinfo/` | values below (shipped by the package) |
+| `dsp/sdsp/` | `/vendor/dsp/sdsp/` (empty on haydn, not needed) |
 
 ```sh
-mkdir -p /usr/share/qcom/sm8350/xiaomi/haydn
-tar xzf /tmp/haydn-hexagonfs.tar.gz -C /usr/share/qcom/sm8350/xiaomi/haydn
-apk add hexagonrpcd hexagonrpcd-systemd hexagonrpcd-udev iio-sensor-proxy
-install -Dm644 hexagonrpcd.conf \
-    /usr/share/hexagonrpcd/hexagonrpcd-sdsp.conf
-systemctl enable --now hexagonrpcd-sdsp.service
+BASE=/usr/share/qcom/sm8350/xiaomi/haydn
+mkdir -p "$BASE/sensors/registry"
+cp /vendor/etc/sensors/sns_reg_config        "$BASE/sensors/sns_reg.conf"
+cp -r /vendor/etc/sensors/config            "$BASE/sensors/"
+cp -r /mnt/vendor/persist/sensors/registry/registry/. "$BASE/sensors/registry/"
+chown -R root:fastrpc "$BASE"/sensors "$BASE"/socinfo
+chmod -R a+rX        "$BASE"/sensors "$BASE"/socinfo
 ```
+
+The registry files are mode `0600` on the persist partition: without the
+`chown root:fastrpc` + `chmod a+rX` step the DSP gets `Permission denied`
+on every registry entry and `sensor_process` crashes in `SNS_REG_TASK`.
+
+## Why `socinfo` is required
+
+`sns_reg.conf` tells the DSP to read six `/sys/devices/soc0` attributes:
+
+```
+hw_platform, platform_subtype, platform_subtype_id,
+platform_version, soc_id, revision
+```
+
+Mainline's `qcom_socinfo` only exposes `family`, `machine`, `revision` and
+`soc_id`; the four platform attributes do not exist.  Without them the DSP
+falls back to the (unimplemented) `sns_registry_get_property()` reverse
+interface, prints
+
+```
+Could not find local interface sns_registry
+Unsupported handle: 4294967295
+```
+
+and the sensor PD aborts.  The package ships the values as plain files in
+`/usr/share/qcom/sm8350/xiaomi/haydn/socinfo/` (`soc_id=415`, `MTP`, …),
+which `hexagonrpcd` serves at `/sys/devices/soc0/`.
 
 ## Verification
 
 ```sh
 systemctl status hexagonrpcd-sdsp
-iio-sensor-proxy should expose the sensors; run
-monitor-sensor
+ssccli --sensor accelerometer --timeout 5
+ssccli --sensor gyroscope --timeout 5
+ssccli --sensor light --timeout 5
+busctl get-property net.hadess.SensorProxy /net/hadess/SensorProxy \
+    net.hadess.SensorProxy HasAccelerometer
+monitor-sensor           # from iio-sensor-proxy, needs a real session
 ```
 
-Then rotate the phone and check the reported orientation.  If the axes are
-wrong, add an `ACCEL_MOUNT_MATRIX` udev rule (see
-`device-xiaomi-elish/81-libssc-xiaomi-elish.rules` for the format) and
-install it as `/usr/lib/udev/rules.d/81-libssc-xiaomi-haydn.rules`.
+`libssc` talks to the SSC QMI service (QRTR service 400).  `/sys/bus/qrtr`
+does not exist on mainline SM8350; the service is reached through the
+`IPCRTR` rpmsg endpoints, so that is expected.
+
+## Known limitations
+
+* `hexagonrpcd` 0.4.0 cannot serve `sns_reg_version` / `temp.json` next to
+  the registry directory and rejects writes ("Tried to open … for
+  writing"): harmless, the pre-parsed registry is used read-only.
+* The gyroscope is available through `libssc`/`ssccli` but
+  `iio-sensor-proxy` has no gyro D-Bus interface, so nothing in the
+  desktop consumes it yet.
+* The accelerometer mount matrix has not been tuned; raw values are
+  `Z ≈ +9.35 m/s²` when the phone lies flat.  Add a
+  `ACCEL_MOUNT_MATRIX` udev rule for `libssc` if rotation is wrong.
+* Proximity/SAR/ToF report through SSC but are not wired to any UI.

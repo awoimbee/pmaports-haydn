@@ -772,3 +772,99 @@ Pushed: branch `xiaomi-haydn-testing` = `54b45a51` (kernel `345b19c5`),
 
 
 
+
+## 2026-11-30 evening: cleanup branch, Dummy Output, microphone regression
+
+### Branches and images
+
+* pmaports: the cleaned-up branch is `xiaomi-haydn-cleanup-new` in
+  `/home/arthur/code/pmaports` (also the Mac's `xiaomi-haydn-testing`,
+  `108870a3b`).  Nothing was pushed; `xiaomi-haydn-testing` in WSL and GitHub
+  (`f6a8c19f0`) are untouched.  Scratch worktrees: `/tmp/pmaports-cleanup`
+  (pmaports) and `/tmp/haydn-clean` (kernel, the 15 patches as commits).
+* Images installed on the phone come from `images/cleanup/`
+  (`boot.img`, `vendor_boot.img`, `modules.tar.gz`; `rollback-*` = the 15:00
+  build).  Installed with `scripts/phone/install-cleanup.sh`, which writes
+  `vendor_boot_a`/`boot_a` by partlabel and checks the readback.
+* Phone access from WSL with password auth: `/home/arthur/phone.sh run|put`
+  (the Windows `phonectl.ps1` askpass hangs in a non-interactive ssh session).
+
+### "Dummy Output"
+
+1. The verb only routed MultiMedia1.  PulseAudio opens *all* PCMs of a
+   profile before enabling devices, so the mic PCM (`hw:0,2`, MultiMedia3)
+   failed with EINVAL ("no backend DAIs") and every profile was dropped.
+   Fixed by routing MultiMedia3 in the verb too (r1).
+2. Speaker and Headphones shared `hw:0,0`, so PulseAudio could only put them
+   in two separate profiles.  Choosing "Headphones" switched to the
+   `HiFi (Headphones, Mic)` profile whose only sink is the (unplugged)
+   headphone port: Dummy Output, no way back from Settings.  r2 gives the
+   headphones their own front end (MultiMedia2 -> RX_CODEC_DMA_RX_0, as the
+   upstream QCM6490 IDP profile does), routes all three front ends in the
+   verb, and uses `JackHWMute "Speaker"`.  Not verified on hardware yet: an
+   automation applies it when the phone is back and rolls back to r1 if the
+   speaker sink disappears (`logs/ucm-r2-apply.log`).
+3. Recover the current phone by hand if needed:
+   `pactl set-card-profile alsa_card.platform-sound 'HiFi (Mic, Speaker)'`.
+
+The speaker plays the left channel only (both amps on RX slot 0).  A
+per-amp left/right map was tried in the previous session and gave odd
+results; left-only is the verified state.
+
+### Microphone: all six DMICs read exact digital zero
+
+* Every VA DMIC input (`VA DMIC MUX0` = DMIC0..5) returns 100% zero samples
+  after the first ~1 ms, with or without PulseAudio, with or without playback,
+  at 44.1 and 48 kHz.
+* Same result on the **15:00 kernel** that recorded 457 rms on DMIC3, and
+  after a boot with no saved mixer state (`alsa-restore` masked, state file
+  removed; backups in `/root/asound.state.bad-*`).
+* Pins are correct (`gpio6/7` = `dmic1_clk`/`dmic1_data`), VA mixer path and
+  `MIC BIAS3` are up in DAPM, decimator gain is not the cause.
+* The WCD938x TX SoundWire slave fails `SDW_SCP_INTMASK1` on most boots,
+  also on boots where the mic used to work.
+* So: not the cleanup kernel and not mixer state.  Most likely hardware: the
+  phone was not even seen on USB at the start of the session and had to be
+  replugged (the bottom board / mic flex may be half seated; the board was
+  noted earlier as not screwed in).  Check the connector before debugging
+  further.
+* Do not dump every regmap in `/sys/kernel/debug/regmap`: reading the PMIC
+  ones reset the phone.
+
+## 2026-12-01 - sensors (accelerometer, gyro, light) working
+
+Root causes found and fixed:
+
+1. The sensor registry/config files were installed in the wrong HexagonFS
+   layout.  hexagonrpcd maps a **flat** tree: `sensors/sns_reg.conf`,
+   `sensors/config/`, `sensors/registry/` (contents of the persist
+   `registry/registry/`).  We had `sensors/sns_reg_config` and no registry
+   directory, so `SNS_REG_TASK` aborted at `sns_registry_sensor.c:154`.
+2. The persist registry files are mode 0600 and were copied as
+   `1000:1000`, so hexagonrpcd (user `fastrpc`) got `Permission denied` on
+   every registry entry.  `chown root:fastrpc` + `chmod -R a+rX` fixes it.
+3. `sns_reg.conf` asks the DSP to read six `/sys/devices/soc0` attributes.
+   Mainline exposes only `family`, `machine`, `revision`, `soc_id`; the four
+   platform attributes (`hw_platform`, `platform_subtype`,
+   `platform_subtype_id`, `platform_version`) are missing.  The DSP then
+   tries the unimplemented `sns_registry_get_property()` interface
+   (`Could not find local interface sns_registry`, `Unsupported handle:
+   4294967295`) and the sensor PD crashes.  Serving the values as plain
+   files in `<fw_dir>/socinfo/` fixes it (soc_id 415, revision 2.1,
+   hw_platform MTP, subtypes 0).
+
+Verified after a clean reboot: `hexagonrpcd-sdsp` enabled/active, no SLPI
+crash, `ssccli --sensor accelerometer` gives `Z ~ 9.35 m/s²`,
+`--sensor gyroscope` gives near-zero rates, `--sensor light` gives lux, and
+iio-sensor-proxy reports `HasAccelerometer=true`, `HasAmbientLight=true`.
+Audio card/sink still present after the reboot.
+
+Remaining noise: `hexagonrpcd` 0.4.0 cannot serve `sns_reg_version`,
+`temp.json` or registry writes, so it logs "Tried to open ... for writing"
+and the registry stays read-only; the pre-parsed registry works fine.
+Gyro is only reachable through libssc/ssccli (iio-sensor-proxy has no gyro
+interface).  The accelerometer mount matrix is not tuned yet.
+
+New package: `hexagonrpcd-conf-xiaomi-haydn` (config, `-R` drop-in,
+socinfo values, service enable); `device-xiaomi-haydn` depends on it.
+The vendor `sensors/` files remain local (never published).

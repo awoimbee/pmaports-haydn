@@ -432,7 +432,7 @@ modem stack — both need vendor/Qualcomm information that is not in the dump.
 Note: do **not** enable `&cdsp` on this port until the MPSS/cdsp carveout
 interaction is understood — it hangs the boot.
 
-## 7. Sensors (SLPI + fastrpc) — **WORKING (remoteproc part)**
+## 7. Sensors (SLPI + fastrpc) — **WORKING: accelerometer, gyro, light**
 
 ```
 $ cat /sys/class/remoteproc/remoteproc2/{name,state}
@@ -441,6 +441,31 @@ running
 $ ls /dev/fastrpc-*
 /dev/fastrpc-adsp  /dev/fastrpc-sdsp
 ```
+
+`hexagonrpcd-sdsp` serves the flat HexagonFS tree
+(`sensors/sns_reg.conf`, `sensors/config/`, `sensors/registry/`,
+`socinfo/`) from `/usr/share/qcom/sm8350/xiaomi/haydn/`.  The lsm6dst
+accelerometer, its gyroscope and the ambient-light sensor stream through
+the SSC QMI service (QRTR) to libssc:
+
+```
+$ ssccli --sensor accelerometer --timeout 5
+Accelerometer sensor measurement: X=0.131605 Y=0.051446 Z=9.354359 m/s²
+$ ssccli --sensor gyroscope --timeout 5
+Gyroscope sensor measurement: X=0.002883 Y=0.027720 Z=0.001893 m/s
+$ ssccli --sensor light --timeout 5
+Light sensor measurement: 5.000000 Lux
+$ busctl get-property net.hadess.SensorProxy /net/hadess/SensorProxy \
+      net.hadess.SensorProxy HasAccelerometer
+b true
+```
+
+See `docs/SENSORS.md` for the layout, permissions, the required
+`socinfo` values and the remaining limitations (`sns_reg_version`/registry
+writes unsupported by hexagonrpcd 0.4.0; gyro not exposed by
+iio-sensor-proxy; mount matrix not tuned).  The new
+`hexagonrpcd-conf-xiaomi-haydn` package carries the non-proprietary part;
+the vendor `sensors/` files stay on the device and are not published.
 
 Noise: `qcom_q6v5_pas 5c00000.remoteproc: Handover signaled, but it already
 happened` once a second — the PDC handover IRQ keeps firing after handover.
