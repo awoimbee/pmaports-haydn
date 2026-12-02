@@ -1,11 +1,7 @@
 #!/bin/sh
-echo '=== all VA-ish mixer controls (case-insensitive "va")'
-amixer -c 0 controls 2>/dev/null | grep -i 'va' | grep -viE 'MultiMedia|Voice|Advance|Variant' | head -30
-echo
-for c in 'VA DEC0 MUX' 'VA DEC1 MUX' 'VA DMIC MUX0' 'VA DMIC MUX1'; do
-  echo "--- $c"
-  amixer -c 0 sget "$c" 2>&1 | tail -5
+amixer -c 0 controls | grep -iE "'VA|DMIC|DEC0" | while IFS= read -r l; do
+	n=$(echo "$l" | sed -n "s/.*name='\(.*\)'/\1/p")
+	v=$(amixer -c 0 cget "name='$n'" | sed -n 's/.*: values=//p')
+	r=$(amixer -c 0 cget "name='$n'" | grep -oE 'min=[0-9-]+,max=[0-9]+|items=[0-9]+' | head -1)
+	printf '%-36s %-10s %s\n' "$n" "$v" "$r"
 done
-echo
-echo '=== mixer controls starting with VA_'
-amixer -c 0 controls 2>/dev/null | grep "name='VA_" | head -20
