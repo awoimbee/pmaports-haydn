@@ -31,8 +31,8 @@ Kernel patches added to the package in this session:
 **Working: 1, 2, 3, 4, 5, 7 (remoteproc), 10, and the camera flash.** Partially:
 6 (IPA up, modem blocked at TrustZone PAS auth), 7 (SLPI sensors stream), 9
 (NFC driver bound, `nfc0` registered, needs userspace). Skipped: 8 (haptics —
-done, see below), cameras (SoC clocks and CCI now probe, CAMSS and sensor
-drivers missing - see `docs/skipped-camera.md`).
+done, see below). Cameras: **ultra-wide works** (raw capture); the wide/macro/
+front need sensor drivers - see `docs/CAMERA.md`.
 
 ### Kernel version
 
@@ -590,13 +590,13 @@ Verified objectively with a laptop webcam: island-region mean 61.8 / max 171
 with the LED off, 183..195 / max 255 (63k..76k saturated pixels) while the
 torch was on, 51.3 / max 143 after switching it off.
 
-**Cameras are still not working**, but the SoC plumbing now probes:
-`camcc-sm8350` is backported (patches 0016–0019, pending upstream) and both
-CCI controllers are up (patches 0020–0022), giving four `Qualcomm-CCI` I2C
-adapters (`i2c-3`…`i2c-6`) and the camera clock tree.  A bus scan finds no
-sensor yet: their rails (PM8008 LDOs) and MCLK/reset lines are not described
-in the mainline DTS.  CAMSS resource tables for SM8350 and mainline sensor
-drivers still do not exist.  Details and next steps:
-`docs/skipped-camera.md`.
+**The ultra-wide camera works** (2026-12-02).  The full CAMSS stack is
+backported (patches 0016–0027: camcc-sm8350, CCI, the SM8350 CSIPHY 1.2.3
+sequence, the VFE 580/CSID 580 platform data and the SM8350 SMMU grouping),
+the PM8008i camera PMIC is described, and the IMX355 streams RAW10 through
+csiphy1 -> csid0 -> vfe0 RDI0 to `/dev/video0`.  A 3280x2464 frame is
+captured with `v4l2-ctl`; see `docs/CAMERA.md` for the recipe.  There is no
+ISP/3A yet (raw only) and the wide S5KHM2 / macro S5K5E9 / front S5K3T2
+still need mainline drivers.
 
 **IR and FM** remain out of scope per the plan.

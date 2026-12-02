@@ -905,3 +905,40 @@ and the mainline V4L2 DT description.
 
 Sensors and audio were re-checked after this kernel: accelerometer, gyro,
 light and the PulseAudio card/sink all still work.
+## 2026-12-02 - ultra-wide camera captures raw frames
+
+The IMX355 ultra-wide now captures 3280x2464 RAW10 frames on mainline.
+
+What was needed:
+
+1. PM8008i camera PMIC on i2c13 (0x8/0x9). Its enable pin gpio33 must be
+   driven high via pinctrl or the regulator half at 0x9 NAKs.
+2. The CSIPHY endpoint (`&camss_port1`) uses 0-based lane numbers
+   (`<0 1 2 3>`); the sensor endpoint keeps `<1 2 3 4>`. This cost a lot
+   of time: `<1 2 3 4>` on the CSIPHY selects the wrong lanes.
+3. The SM8350 CSIPHY is v1.2.3 and needs the vendor sequence, not the
+   SM6350 one (0x0824 = 0x72 is missing there).
+4. CAMSS must use the SM8350 SMMU grouping
+   `iommus = <&apps_smmu 0x800 0x440>`. The SM8250-style eight per-SID
+   entries (mask 0x400) wedge the interconnect on the first VFE DMA and
+   the phone resets; a single SMR fixes it.
+5. The V4L2 pixelformat for SRGGB10 must be `pRAA` or STREAMON returns
+   EPIPE in video_check_format().
+6. VFE RDI frames are MIPI RAW10 packed with stride roundup(w*10/8, 16):
+   3280 -> 4112 bytes/line, 1640 -> 2064.
+
+Recipe:
+
+  media-ctl -d /dev/media0 -l '"msm_csiphy1":1->"msm_csid0":0[1],"msm_csid0":1->"msm_vfe0_rdi0":0[1]'
+  media-ctl -d /dev/media0 -V '"imx355 6-001a":0[fmt:SRGGB10_1X10/3280x2464],...'
+  v4l2-ctl -d /dev/subdev --set-ctrl=exposure=1296,analogue_gain=960,digital_gain=1024
+  v4l2-ctl -d /dev/video0 --set-fmt-video=width=3280,height=2464,pixelformat=pRAA \
+      --stream-mmap --stream-count=1 --stream-to=/tmp/frame.raw
+
+The raw frame is unpacked/demosaiced with scripts/wsl/raw10_2png.py.
+There is no ISP/3A yet; the color cast is a gray-world AWB guess. The wide
+S5KHM2, macro S5K5E9YX04 and front S5K3T2 still need drivers.
+
+During bring-up a bad CAMSS SMMU mapping and a `iommu.passthrough=1`
+experiment hung the SoC; recovery is documented in RECOVERY.md (fastboot +
+scripts/windows/recover-fastboot.ps1).

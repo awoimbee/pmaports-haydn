@@ -1,13 +1,12 @@
-# Cameras — SoC plumbing in progress, no sensor yet
+# Cameras - ultra-wide works, the rest needs sensor drivers
 
-Status: **not working.** Camera flash *is* done (see the bottom of this file
-and `DRIVERS-STATUS.md`).
+Status (2026-12-02): **the ultra-wide (Sony IMX355) captures raw frames on
+mainline.**  See `CAMERA.md` for the capture recipe and the full list of
+kernel/DT changes.  Camera flash is also done.
 
-The SoC side is being brought up now: the `camcc-sm8350` clock driver, the two
-CCI controllers and the camera MCLK pin states are backported as kernel
-patches `0016`–`0022` (from Vladimir Zapolskiy's November 2026 series), and
-`cci0`/`cci1` are enabled in the board DTS.  CAMSS resource tables for SM8350
-and the sensor drivers are still missing.
+The other three modules still have no mainline driver:
+S5KHM2 (108 MP wide), S5K5E9YX04 (macro) and S5K3T2 (front).  The
+S5KHM2 is the remaining large piece of work.
 
 ## The hardware
 
