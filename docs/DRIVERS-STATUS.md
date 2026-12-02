@@ -82,7 +82,7 @@ between the two bases; the work it needed:
 * every item below was re-verified on the phone after the rebase.
 
 No regressions were found, and Wi-Fi is better off: on 7.2.0 it scanned but
-did not associate, on 7.3.0 `wlan0` is associated to `SFR_4428_5GHZ` (ch 64).
+did not associate, on 7.3.0 `wlan0` is associated to `<your-ssid>` (ch 64).
 The two warnings that show up in `dmesg` (a `clk_core_unprepare` WARN from
 `clk_core_reparent_orphans`, and the SoundWire TX slave init `-EIO`) are both
 present on 7.2.0 boots as well - checked with `journalctl -b -1`.
@@ -129,21 +129,21 @@ phy0  wlan0
 
 $ ip link show wlan0
 3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 ... state UP mode DORMANT
-    link/ether c6:c7:0f:8c:57:a8 brd ff:ff:ff:ff:ff:ff
+    link/ether xx:xx:xx:xx:xx:xx brd ff:ff:ff:ff:ff:ff
 
 $ nmcli device status
 DEVICE         TYPE      STATE        CONNECTION
-wlan0          wifi      connected    SFR_4428_5GHZ
+wlan0          wifi      connected    <your-ssid>
 lo             loopback  connected (externally)  lo
 p2p-dev-wlan0  wifi-p2p  disconnected --
 
 $ nmcli -f SSID,BSSID,CHAN,SIGNAL,SECURITY device wifi list
 SSID                             BSSID              CHAN  SIGNAL  SECURITY
-SFR_4428                         62:35:C0:30:44:2F  64    100     WPA1 WPA2
-SFR_4428                         60:35:C0:30:44:2E  1     94      WPA1 WPA2
-Livebox-AA00                     1C:F4:3F:4B:AA:09  7     87      WPA2
-SFR_4428_5GHZ                    60:35:C0:30:44:2D  64    79      WPA2
-Meteor-29E7A0FD                  84:A3:29:E7:A0:FF  1     77      WPA2 WPA3
+<redacted>                       xx:xx:xx:xx:xx:xx  64    100     WPA1 WPA2
+<redacted>                       xx:xx:xx:xx:xx:xx  64    100     WPA1 WPA2
+<redacted>                       xx:xx:xx:xx:xx:xx  7     87      WPA2
+<redacted>                       xx:xx:xx:xx:xx:xx  64    79      WPA2
+<redacted>                       xx:xx:xx:xx:xx:xx  1     77      WPA2 WPA3
 ...
 ```
 
@@ -239,7 +239,7 @@ Bluetooth: hci0: HFP non-HCI data transport is supported
 $ btmgmt -i 0 power on
 hci0 Set Powered complete, settings: powered ssp br/edr le secure-conn wide-band-speech ll-privacy past-sender past-receiver
 hci0:	Primary controller
-	addr 02:00:22:3B:8E:29 version 11 manufacturer 29 class 0x0c020c
+	addr xx:xx:xx:xx:xx:xx version 11 manufacturer 29 class 0x0c020c
 	name Xiaomi Mi 11i
 ```
 

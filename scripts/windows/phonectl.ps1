@@ -21,7 +21,7 @@ $b64 = (wsl -d openSUSE-Tumbleweed -- base64 -w0 $wslPath)
 if ($NoSudo) {
   $cmd = "echo $b64 | base64 -d > /tmp/_ph.sh && sh /tmp/_ph.sh"
 } else {
-  $cmd = "echo $b64 | base64 -d > /tmp/_ph.sh && echo 147147 | sudo -S sh /tmp/_ph.sh"
+  $cmd = "echo $b64 | base64 -d > /tmp/_ph.sh && echo $env:PHONE_PASS | sudo -S sh /tmp/_ph.sh"
 }
 ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL $Remote $cmd 2>&1
 exit $LASTEXITCODE

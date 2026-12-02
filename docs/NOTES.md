@@ -568,7 +568,7 @@ Verification on the phone (`uname -r` = 7.3.0, slot `_a`, no `panic=`):
 * touch: `FocalTech chip id 0x5652`, `input0` with abs axes;
 * audio: card 0 "Xiaomi Mi 11i", 3 PCM playback + capture, 1403 mixer
   controls, CS35L41 x2, headset jack;
-* Wi-Fi: `wlan0` **associated** to `SFR_4428_5GHZ` (ch 64), 11 APs in a scan;
+* Wi-Fi: `wlan0` **associated** to `<your-ssid>` (ch 64), 11 APs in a scan;
 * battery 100% charging, typec `port0`/`port0-partner`, BT `hci0`, adsp/slpi
   running, modem offline, IPA module autoloaded, NFC bound;
 * flash: torch 0→255→0 on `white:flash-0`, `flash_fault` empty.

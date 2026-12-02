@@ -1,2 +1,2 @@
 @echo off
-echo 147147
+echo %PHONE_PASS%
