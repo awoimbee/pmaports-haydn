@@ -1,0 +1,74 @@
+From 3d0160136fbc5a25ca5f8aa0deeaab24cc2ce946 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Tue, 1 Dec 2026 23:03:23 +0100
+Subject: [PATCH 24/24] mfd: qcom-pm8008: allow a missing interrupt line
+
+The PM8008 regulators are usable without an IRQ; some boards leave the
+IRQ pin unconnected (the Xiaomi Mi 11i among them).  Skip the irq chip
+registration when no interrupt is described instead of failing probe.
+---
+ drivers/mfd/qcom-pm8008.c | 37 ++++++++++++++++++++++---------------
+ 1 file changed, 22 insertions(+), 15 deletions(-)
+
+diff --git a/drivers/mfd/qcom-pm8008.c b/drivers/mfd/qcom-pm8008.c
+index 60204cc9a..10b96da0b 100644
+--- a/drivers/mfd/qcom-pm8008.c
++++ b/drivers/mfd/qcom-pm8008.c
+@@ -192,7 +192,7 @@ static void devm_irq_domain_fwnode_release(void *data)
+ 
+ static int pm8008_probe(struct i2c_client *client)
+ {
+-	struct regmap_irq_chip_data *irq_data;
++	struct regmap_irq_chip_data *irq_data = NULL;
+ 	struct device *dev = &client->dev;
+ 	struct regmap *regmap, *regmap2;
+ 	struct fwnode_handle *fwnode;
+@@ -237,24 +237,31 @@ static int pm8008_probe(struct i2c_client *client)
+ 
+ 	name = strreplace(name, '/', ':');
+ 
+-	fwnode = irq_domain_alloc_named_fwnode(name);
+-	if (!fwnode)
+-		return -ENOMEM;
++	/*
++	 * The interrupt line is optional: some boards (including the Xiaomi
++	 * Mi 11i) leave the PM8008 IRQ pin unconnected.  The regulators work
++	 * without it, so only register the irq chip when one is described.
++	 */
++	if (client->irq > 0) {
++		fwnode = irq_domain_alloc_named_fwnode(name);
++		if (!fwnode)
++			return -ENOMEM;
+ 
+-	ret = devm_add_action_or_reset(dev, devm_irq_domain_fwnode_release, fwnode);
+-	if (ret)
+-		return ret;
++		ret = devm_add_action_or_reset(dev, devm_irq_domain_fwnode_release, fwnode);
++		if (ret)
++			return ret;
+ 
+-	ret = devm_regmap_add_irq_chip_fwnode(dev, fwnode, regmap, client->irq,
+-				IRQF_SHARED, 0, &pm8008_irq_chip, &irq_data);
+-	if (ret) {
+-		dev_err(dev, "failed to add IRQ chip: %d\n", ret);
+-		return ret;
++		ret = devm_regmap_add_irq_chip_fwnode(dev, fwnode, regmap, client->irq,
++					IRQF_SHARED, 0, &pm8008_irq_chip, &irq_data);
++		if (ret) {
++			dev_err(dev, "failed to add IRQ chip: %d\n", ret);
++			return ret;
++		}
++
++		/* Needed by GPIO driver. */
++		dev_set_drvdata(dev, regmap_irq_get_domain(irq_data));
+ 	}
+ 
+-	/* Needed by GPIO driver. */
+-	dev_set_drvdata(dev, regmap_irq_get_domain(irq_data));
+-
+ 	return devm_mfd_add_devices(dev, PLATFORM_DEVID_AUTO, pm8008_cells,
+ 				ARRAY_SIZE(pm8008_cells), NULL, 0,
+ 				regmap_irq_get_domain(irq_data));
+-- 
+2.56.0
+

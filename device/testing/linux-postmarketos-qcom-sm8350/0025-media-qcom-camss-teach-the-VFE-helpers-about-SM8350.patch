@@ -1,0 +1,35 @@
+From 8c38f01110adcdc7eb7d9b375235ad807340e1ad Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Tue, 1 Dec 2026 23:19:49 +0100
+Subject: [PATCH] media: qcom: camss: teach the VFE helpers about SM8350
+
+The VFE format negotiation and the RDI bytes-per-line alignment switch on
+the CAMSS version; add CAMSS_8350 alongside CAMSS_8250 so format setup does
+not hit the unsupported-version WARN and returns a valid source code.
+---
+ drivers/media/platform/qcom/camss/camss-vfe.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe.c b/drivers/media/platform/qcom/camss/camss-vfe.c
+index 319d19158..ca7f160d7 100644
+--- a/drivers/media/platform/qcom/camss/camss-vfe.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe.c
+@@ -347,6 +347,7 @@ static u32 vfe_src_pad_code(struct vfe_line *line, u32 sink_code,
+ 	case CAMSS_7280:
+ 	case CAMSS_8x96:
+ 	case CAMSS_8250:
++	case CAMSS_8350:
+ 	case CAMSS_8280XP:
+ 	case CAMSS_8300:
+ 	case CAMSS_845:
+@@ -2007,6 +2008,7 @@ static int vfe_bpl_align_rdi(struct vfe_device *vfe)
+ 	case CAMSS_6350:
+ 	case CAMSS_7280:
+ 	case CAMSS_8250:
++	case CAMSS_8350:
+ 	case CAMSS_8280XP:
+ 	case CAMSS_8300:
+ 	case CAMSS_845:
+-- 
+2.56.0
+

@@ -4,7 +4,7 @@ maintainer="Arthur Woimbée <arthur.woimbee@gmail.com>"
 _flavor="postmarketos-qcom-sm8350"
 pkgname=linux-$_flavor
 pkgver=7.3.0
-pkgrel=1
+pkgrel=8
 pkgdesc="Mainline kernel fork for SM8350"
 arch="aarch64"
 _carch="arm64"
@@ -95,6 +95,11 @@ source="
 	0020-dt-bindings-i2c-qcom-cci-Document-SM8350-compatible.patch
 	0021-arm64-dts-qcom-sm8350-Add-CCI-device-tree-nodes.patch
 	0022-arm64-dts-qcom-sm8350-Add-camera-MCLK-pinctrl-states.patch
+	0023-media-qcom-camss-add-SM8350-support.patch
+	0024-mfd-qcom-pm8008-allow-a-missing-interrupt-line.patch
+	0025-media-qcom-camss-teach-the-VFE-helpers-about-SM8350.patch
+	0026-media-qcom-camss-add-the-SM8350-CSIPHY-v1.2.3-sequen.patch
+	0027-arm64-dts-qcom-sm8350-use-the-SM8350-CAMSS-SID-group.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -142,8 +147,8 @@ package() {
 
 sha512sums="
 567e7fbac55be9d3141623a6793d0c96392c6b85256faf511dda38d0a2937789c9a257347c92e9be6ea722ad46ce877f56d27405a17b7ba8f4e07041a344a683  linux-postmarketos-qcom-sm8350-545d0bd620f4e989e39eb81786fa5b5176bdcfdf.tar.gz
-d0079d8c4bbe68e5c872ed45d8d85242d6a2730450591020993c22a63adc1d049a6b4ffd17856b8c1d2c91257178d5c1b9cbd820403810a38c98ec63ec501336  config-postmarketos-qcom-sm8350.aarch64
-917d5ffd11b36052a6fadac856ed289db4558cc429f1fe6c57101876e63502538ad217d48e0dd17b4560a2b16489280e41e2e8d6090d56e176a0c59dc290fc16  sm8350-xiaomi-haydn.dts
+df2cbb4e332339d4ef1f910c870f499eb41c1f9393aad82c778016cd6d28509687e7ac91f6130ae5e13601c6e610e131550d4fd1f5102c0d8b4a49eca5adcce2  config-postmarketos-qcom-sm8350.aarch64
+452a70a2e501706020b6420231574b3b646cb6cc32128df1c8b9970850d889ab75252f19bc0b0ccee07cb14104dbbdd14236534c532b1c6ccf471884f9f3339d  sm8350-xiaomi-haydn.dts
 1d1c79211d42a29279521260307cd85ea72831cb2b8642d613f8e38be6e335a4f13457def7191f9228228849cba1b5650ce2d134524f10d692ba48d0c403eb61  0001-Input-add-FocalTech-FT5x06-family-SPI-touchscreen-dr.patch
 7128ded881c28df641a24ccd2f76cef8b7c8395c76980a7820fe9e1f0bc0040f420b98659397844db13701b27bf903dadcd84aa4690c87de7a922b24480f19e1  0002-drm-panel-add-Samsung-EA8079-DSC-command-mode-panel.patch
 5ec171296294fdeb851b5657e4cd51a5982b8a651689e1bed2612270a18792c5c9f5fa599b0852cac788e94ed55aec20ff068eb021de9d954dd6554c2f34f529  0003-pinctrl-qcom-sm8250-lpass-lpi-add-SM8350-support.patch
@@ -166,4 +171,9 @@ f760da8b91807646a01b63d1d716bf19d10fe8dd52ca96b40619ccca058815e07d5e526910036dfc
 fd468c35ea3d86a3887af1f9339f1ee10a485a4fdd9fed63d493056e6008086926b3e4894ea8085b0a090c9b396654c1beeb3b014fc0724890c1c9db5a538bf9  0020-dt-bindings-i2c-qcom-cci-Document-SM8350-compatible.patch
 fc60f4cf5ffd02b3d27ce2c0104a83e8a79e48756d7f0cf4d8b97d0e24bf0acd74f163e8d3277858fe36cdd77b5393728ec25674834b83e4961179ceb5ff7cb6  0021-arm64-dts-qcom-sm8350-Add-CCI-device-tree-nodes.patch
 35a5a4d458226e6df41f29f94720f15667cdaee7ab3e90579b60c37b601e5a771ea22a6dc54db30099cf09c4e0fe34347596feda45f91df57bf98fb45a550668  0022-arm64-dts-qcom-sm8350-Add-camera-MCLK-pinctrl-states.patch
+633b8fc812b9b97800eeca1c9ce21d0e10450b6a83c370db76a8a8189213e096eda879424cbc15d9ffad5f135a2d3b0eaa1cb730efb7dee46cc92b3cf8a7d887  0023-media-qcom-camss-add-SM8350-support.patch
+2c4f2499e9e9132382eda2a3ec8edacfcecca301c4e846be8ffdb6dcc8eafb00a48ae23349e835a1b264aae37b621e80dc0e41de381078444f3c936318a29645  0024-mfd-qcom-pm8008-allow-a-missing-interrupt-line.patch
+51052dab967dcc693babd4c685e3a6146a950ab0a5b93a7e33c0c2a4af43f65bceb24b1969bfa38fa8be15f36119877d85ec0cfc6fbad05eecd604467e7b1e0d  0025-media-qcom-camss-teach-the-VFE-helpers-about-SM8350.patch
+6153c945f4b1f834d96a8dd551cb69ab5b0ddb71c7dbfe5e5eb1f4927f1b4febd8b362f28f3fd7e0f1ab894202c3934fd5ed50c49bd1aff5e7accc9874dbcf31  0026-media-qcom-camss-add-the-SM8350-CSIPHY-v1.2.3-sequen.patch
+ee3eebf312f5bde1962862545311970323162218859e56faf014cba599c53f8a5e8acc01bb23e15efa1ecce6ccdbaa6b16e2afe0712cdf31ae61f082999a87cc  0027-arm64-dts-qcom-sm8350-use-the-SM8350-CAMSS-SID-group.patch
 "

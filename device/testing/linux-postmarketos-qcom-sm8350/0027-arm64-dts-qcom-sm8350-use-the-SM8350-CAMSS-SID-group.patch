@@ -1,0 +1,37 @@
+From 40c9e52264e4fe2c4e528f5823653412f624f1d5 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Arthur=20Woimb=C3=A9e?= <arthur.woimbee@gmail.com>
+Date: Wed, 2 Dec 2026 09:40:30 +0100
+Subject: [PATCH] arm64: dts: qcom: sm8350: use the SM8350 CAMSS SID grouping
+
+The SM8350 camera SMMU uses the 0x800 SID base with bits 6 and 10
+selecting the IFE instance (0x800/0x840/0xc00/0xc40).  Give CAMSS the
+single SMR the vendor firmware uses; the eight per-SID entries borrowed
+from SM8250 wedge the interconnect on the first VFE DMA and the phone
+resets.  With this mapping RDI capture from the IMX355 works.
+---
+ arch/arm64/boot/dts/qcom/sm8350.dtsi | 9 +--------
+ 1 file changed, 1 insertion(+), 8 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8350.dtsi b/arch/arm64/boot/dts/qcom/sm8350.dtsi
+index 5a8aff536..cfeca0891 100644
+--- a/arch/arm64/boot/dts/qcom/sm8350.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8350.dtsi
+@@ -3070,14 +3070,7 @@ camss: camss@ac6a000 {
+ 				      "vfe_lite_cphy_rx",
+ 				      "vfe_lite_csid";
+ 
+-			iommus = <&apps_smmu 0x800 0x400>,
+-				 <&apps_smmu 0x801 0x400>,
+-				 <&apps_smmu 0x840 0x400>,
+-				 <&apps_smmu 0x841 0x400>,
+-				 <&apps_smmu 0xc00 0x400>,
+-				 <&apps_smmu 0xc01 0x400>,
+-				 <&apps_smmu 0xc40 0x400>,
+-				 <&apps_smmu 0xc41 0x400>;
++			iommus = <&apps_smmu 0x800 0x440>;
+ 
+ 			interconnects = <&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ACTIVE_ONLY
+ 					 &config_noc SLAVE_CAMERA_CFG QCOM_ICC_TAG_ACTIVE_ONLY>,
+-- 
+2.56.0
+
