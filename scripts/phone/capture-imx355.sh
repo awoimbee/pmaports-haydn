@@ -7,7 +7,7 @@ VIDEO=/dev/video0
 
 # locate the sensor subdev (index depends on probe order)
 SENSOR=$(media-ctl -d "$MEDIA" -p 2>/dev/null | \
-  awk '/imx355/{f=1} f&&/device node name/{print $NF; exit}')
+  awk '/entity [0-9]+: imx355/{f=1} f&&/device node name/{print $NF; exit}')
 [ -n "$SENSOR" ] || { echo "imx355 subdev not found"; exit 1; }
 echo "sensor: $SENSOR"
 
