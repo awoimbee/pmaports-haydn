@@ -10,6 +10,11 @@ TAR=${1:?usage: $0 <tarball>}
 tar xzf "$TAR" -C "$BASE"
 chown -R root:fastrpc "$BASE"/sensors "$BASE"/socinfo 2>/dev/null || true
 chmod -R a+rX        "$BASE"/sensors "$BASE"/socinfo 2>/dev/null || true
+
+# The vendor files carry an all-zero accelerometer mount matrix; apply the
+# Mi 11i correction before starting the DSP.
+sh "$(dirname "$0")"/accel-mount-fix.sh || true
+
 systemctl restart hexagonrpcd-sdsp
 sleep 3
 ssccli --sensor accelerometer --timeout 5

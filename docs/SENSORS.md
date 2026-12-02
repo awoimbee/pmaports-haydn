@@ -91,15 +91,38 @@ monitor-sensor           # from iio-sensor-proxy, needs a real session
 does not exist on mainline SM8350; the service is reached through the
 `IPCRTR` rpmsg endpoints, so that is expected.
 
+## Screen rotation / mount matrix
+
+The vendor registry (`lsm6dso_0_platform.placement`) and the sensor config
+JSON (`sensors/config/sm8350_lsm6dso_0.json`) ship an **all-zero mount
+matrix**.  libssc then falls back to identity and logs:
+
+    Mount matrix provided by firmware is all 0, falling back to identity matrix!
+
+On the Mi 11i the DSP accelerometer/gyro axes are the **negative** of what
+iio-sensor-proxy expects (iio-sensor-proxy wants gravity-down: top-up is
+-Y).  With the identity matrix the screen rotation and the gyro "up" are
+inverted, so the device is always upside down.
+
+Fix: set the accelerometer placement to **-identity** (all three axes
+negated), i.e. the first 3x3 matrix is:
+
+    -1  0  0
+     0 -1  0
+     0  0 -1
+
+in both files, then restart `hexagonrpcd-sdsp` (or reboot).  The helper
+`scripts/phone/accel-mount-fix.sh` does this and is called from
+`sensor-install.sh`.  After the fix libssc reports the matrix and the
+orientation follows the screen; landscape left/right can be checked by
+holding the phone with the right edge down (expect `left-up`).
+
 ## Known limitations
 
 * `hexagonrpcd` 0.4.0 cannot serve `sns_reg_version` / `temp.json` next to
-  the registry directory and rejects writes ("Tried to open … for
+  the registry directory and rejects writes ("Tried to open ... for
   writing"): harmless, the pre-parsed registry is used read-only.
 * The gyroscope is available through `libssc`/`ssccli` but
   `iio-sensor-proxy` has no gyro D-Bus interface, so nothing in the
   desktop consumes it yet.
-* The accelerometer mount matrix has not been tuned; raw values are
-  `Z ≈ +9.35 m/s²` when the phone lies flat.  Add a
-  `ACCEL_MOUNT_MATRIX` udev rule for `libssc` if rotation is wrong.
 * Proximity/SAR/ToF report through SSC but are not wired to any UI.
